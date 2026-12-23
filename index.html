@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>反詐防線：3D 真人視訊與拿電話防詐偵探遊戲（Anti-Scam 3D Live-Action & Phone Call Detective Game）</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        stageDark: '#050811',
+                        stagePanel: '#0b1328',
+                        cyberCyan: '#00f2fe',
+                        alertRed: '#ff3b5c',
+                        alertAmber: '#ffb800',
+                        safeGreen: '#10b981',
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #050811;
+            color: #e2e8f0;
+            font-family: "Noto Sans TC", sans-serif;
+            overflow-x: hidden;
+        }
+
+        .glass-panel {
+            background: rgba(11, 19, 40, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(0, 242, 254, 0.22);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+        }
+
+        #stage-3d-wrapper {
+            position: relative;
+            width: 100%;
+            min-height: 410px;
+            border-radius: 1.25rem;
+            overflow: hidden;
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            background: radial-gradient(circle at 50% 35%, rgba(0, 242, 254, 0.12), rgba(5, 8, 17, 0.96) 72%);
+        }
+
+        @media (min-width: 1024px) {
+            #stage-3d-wrapper {
+                min-height: 500px;
+            }
+        }
+
+        #stage-3d-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #stage-3d-canvas:active {
+            cursor: grabbing;
+        }
+
+        .hotspot-pin {
+            position: absolute;
+            z-index: 20;
+            box-shadow: 0 0 14px rgba(255, 59, 92, 0.75);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #050811;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 242, 254, 0.35);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyberCyan selection:text-stageDark">
+
+    <!-- ========================================== -->
+    <!-- 1. 頂部偵探指揮 HUD 與 165 快速求救列 -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 px-3 sm:px-6 pt-3">
+        <div class="max-w-7xl mx-auto glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-cyberCyan/15 border border-cyberCyan/50 flex items-center justify-center text-xl">
+                    🕵️
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-lg font-black text-white tracking-wide">
+                        反詐防線：<span class="text-cyberCyan">3D 真人視訊與拿電話防詐偵探遊戲</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400">觀察 3D 房間全景、拿電話肢體姿態與通話破綻，做出正確防詐判讀</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/10">
+                    <span class="text-slate-400">階級：</span>
+                    <span id="hud-rank" class="font-bold text-cyberCyan">新手偵探</span>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-amber-400/30">
+                    <span class="text-slate-400">積分：</span>
+                    <span id="hud-score" class="font-black text-alertAmber font-mono">0</span>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-safeGreen/30">
+                    <span class="text-slate-400">徽章：</span>
+                    <span id="hud-badges" class="font-black text-safeGreen font-mono">0</span>
+                </div>
+                <button id="sound-toggle-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-cyberCyan/40 text-cyberCyan hover:bg-cyberCyan/15 font-bold transition-all">
+                    <span id="sound-icon">🔊</span> <span id="sound-label" class="hidden sm:inline">音效開</span>
+                </button>
+                <a href="tel:165" class="px-3.5 py-1.5 rounded-xl bg-alertRed/20 border border-alertRed/60 text-alertRed hover:bg-alertRed hover:text-white font-black transition-all">
+                    🚨 165 專線
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- 2. 主舞台與鑑識判讀區 -->
+    <!-- ========================================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+        <!-- 關卡選擇列 -->
+        <div class="glass-panel rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div id="case-tabs" class="flex flex-wrap items-center gap-2"></div>
+            <div id="challenge-timer-badge" class="hidden px-3.5 py-1.5 rounded-xl bg-alertRed/20 border border-alertRed/60 text-alertRed font-mono text-xs font-black">
+                ⏱️ 突擊倒數：<span id="challenge-timer-text">45s</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- 左側（7欄）：3D 全景房間＋拿電話角色舞台與視角／姿態控制 -->
+            <div class="lg:col-span-7 glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span id="case-tag" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-md bg-cyberCyan/15 border border-cyberCyan/40 text-cyberCyan">
+                            視訊＋來電破綻
+                        </span>
+                        <h2 id="case-title" class="text-lg sm:text-xl font-black text-white mt-1">第 1 關</h2>
+                    </div>
+                    <div class="text-xs text-slate-400">
+                        拖曳旋轉／滾輪縮放 3D 場景
+                    </div>
+                </div>
+
+                <!-- 3D 舞台容器與破綻熱區疊加層 -->
+                <div id="stage-3d-wrapper">
+                    <canvas id="stage-3d-canvas"></canvas>
+                    <div id="hotspot-layer" class="absolute inset-0 pointer-events-none"></div>
+                </div>
+
+                <!-- 鏡頭視角與全景環繞控制列 -->
+                <div class="space-y-2 text-xs">
+                    <div class="font-bold text-slate-300">🎥 3D 鏡頭視角與房間全景：</div>
+                    <div id="camera-preset-bar" class="flex flex-wrap gap-1.5">
+                        <button type="button" data-cam="overview" class="cam-preset-btn px-3 py-1.5 rounded-xl bg-cyberCyan/20 border border-cyberCyan text-cyberCyan font-bold transition-all">
+                            全景指揮視角
+                        </button>
+                        <button type="button" data-cam="room" class="cam-preset-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all">
+                            全景房間視角
+                        </button>
+                        <button type="button" data-cam="phone" class="cam-preset-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all">
+                            拿電話特寫視角
+                        </button>
+                        <button type="button" data-cam="face" class="cam-preset-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all">
+                            臉部與口型檢視視角
+                        </button>
+                        <button type="button" data-cam="holo" class="cam-preset-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all">
+                            全息掃描視角
+                        </button>
+                        <button id="room-orbit-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-safeGreen font-bold transition-all">
+                            🌐 房間全景環繞：關
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 拿電話角色肢體姿態切換列 -->
+                <div class="space-y-2 text-xs">
+                    <div class="font-bold text-slate-300">📱 拿電話與肢體姿態模擬：</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-pose="ear" class="pose-btn px-3 py-1.5 rounded-xl bg-alertAmber/20 border border-alertAmber text-alertAmber font-bold transition-all">
+                            拿電話靠耳通話
+                        </button>
+                        <button type="button" data-pose="show" class="pose-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-alertAmber font-bold transition-all">
+                            舉起手機展示畫面
+                        </button>
+                        <button type="button" data-pose="twohand" class="pose-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-alertAmber font-bold transition-all">
+                            雙手握機操作
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側（5欄）：通話情報、破綻鑑識筆記與最終判讀 -->
+            <div class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-6 space-y-5">
+                <!-- 來電與話術情報卡 -->
+                <div class="rounded-2xl bg-slate-950/85 border border-white/10 p-4 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span id="case-caller" class="font-black text-white text-sm">來電對象</span>
+                        <span id="case-phone" class="font-mono text-cyberCyan">來電號碼</span>
+                    </div>
+                    <p id="case-script" class="text-sm text-amber-200 leading-relaxed bg-amber-500/10 border border-amber-400/25 rounded-xl p-3"></p>
+                </div>
+
+                <!-- 破綻掃描進度與鑑識筆記 -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-white">🔎 破綻熱區鑑識筆記</span>
+                        <span id="scan-progress-text" class="font-mono text-safeGreen font-bold">破綻掃描進度：0 / 3</span>
+                    </div>
+                    <div id="forensic-notes" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <!-- 最終判讀按鈕 -->
+                <div class="pt-2 border-t border-white/10 space-y-3">
+                    <div class="text-xs font-bold text-slate-300">⚖️ 偵探最終判讀：</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button id="btn-verdict-scam" type="button" class="py-3 px-4 rounded-2xl bg-alertRed/20 border border-alertRed text-alertRed hover:bg-alertRed hover:text-white font-black text-sm transition-all">
+                            🚨 這是 AI／詐騙陷阱
+                        </button>
+                        <button id="btn-verdict-safe" type="button" class="py-3 px-4 rounded-2xl bg-safeGreen/20 border border-safeGreen text-safeGreen hover:bg-safeGreen hover:text-stageDark font-black text-sm transition-all">
+                            ✅ 這是正常真實通話
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 判讀結果回饋卡 -->
+                <div id="verdict-result-box" class="hidden"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 3. 底部防詐提醒與本機進度管理列 -->
+    <!-- ========================================== -->
+    <footer class="px-3 sm:px-6 pb-5 pt-2">
+        <div class="max-w-7xl mx-auto glass-panel rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300">
+            <div>
+                防詐口訣：<strong class="text-cyberCyan">一聽</strong>（聽關鍵字）、<strong class="text-alertAmber">二掛</strong>（掛斷可疑電話）、<strong class="text-alertRed">三查證</strong>（撥打 165 或原門號回撥確認）。
+            </div>
+            <button id="reset-save-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 hover:border-alertRed hover:text-alertRed font-bold transition-all">
+                🔄 重設偵探存檔
+            </button>
+        </div>
+    </footer>
+
+    <!-- 提示 Toast -->
+    <div id="toast-banner" class="fixed bottom-20 right-4 z-50 hidden max-w-sm glass-panel rounded-2xl px-4 py-3 text-xs sm:text-sm text-white flex items-center gap-2.5 shadow-2xl">
+        <span id="toast-icon">🕵️</span>
+        <span id="toast-text">提示訊息</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 4. Web Audio 合成音效與 Toast 提示
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new Ctx();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSound(type = 'click') {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                const now = ctx.currentTime;
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(560, now);
+                    osc.frequency.exponentialRampToValueAtTime(840, now + 0.08);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } else if (type === 'scan') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(640, now);
+                    osc.frequency.exponentialRampToValueAtTime(1120, now + 0.14);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.08);
+                    osc.frequency.setValueAtTime(783.99, now + 0.16);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+                    osc.start(now);
+                    osc.stop(now + 0.34);
+                } else if (type === 'error') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.linearRampToValueAtTime(150, now + 0.22);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                }
+            } catch (err) {
+                // 忽略瀏覽器音訊限制錯誤
+            }
+        }
+
+        document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('sound-label').textContent = soundEnabled ? '音效開' : '靜音';
+            if (soundEnabled) playSound('click');
+        });
+
+        let toastTimer = null;
+        function showToast(msg, icon = '🕵️', borderColor = '#00f2fe') {
+            const el = document.getElementById('toast-banner');
+            document.getElementById('toast-text').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+            el.style.borderColor = borderColor;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        // ==========================================
+        // 5. 鏡頭視角與房間全景控制列
+        // ==========================================
+        // （已整合於下方 Three.js 舞台與事件綁定中）
+
+        // ==========================================
+        // 6. Three.js 3D 拿電話角色、智慧型手機、全景房間與指揮舞台
+        // ==========================================
+        const stage3DCanvas = document.getElementById('stage-3d-canvas');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050811, 0.018);
+
+        const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 1000);
+        const CAM_PRESETS = {
+            overview: { pos: new THREE.Vector3(0.4, 1.35, 6.8), target: new THREE.Vector3(0, 0.75, 0) },
+            room:     { pos: new THREE.Vector3(4.6, 2.55, 8.8), target: new THREE.Vector3(0, 0.95, -1.2) },
+            phone:    { pos: new THREE.Vector3(1.85, 1.25, 3.3), target: new THREE.Vector3(0.95, 1.05, 0.65) },
+            face:     { pos: new THREE.Vector3(0.0, 1.78, 2.75), target: new THREE.Vector3(0.0, 1.72, 0.0) },
+            holo:     { pos: new THREE.Vector3(-2.6, 2.1, 6.2), target: new THREE.Vector3(0.0, 0.8, 0.0) }
+        };
+        let desiredCamPos = CAM_PRESETS.overview.pos.clone();
+        let desiredCamTarget = CAM_PRESETS.overview.target.clone();
+        let currentLookAt = CAM_PRESETS.overview.target.clone();
+        let roomOrbitActive = false;
+        let roomOrbitAngle = 0.55;
+        camera.position.copy(desiredCamPos);
+
+        const renderer = new THREE.WebGLRenderer({ canvas: stage3DCanvas, antialias: true, alpha: true });
+
+        function resize3D() {
+            const wrap = document.getElementById('stage-3d-wrapper');
+            if (!wrap) return;
+            const w = wrap.clientWidth;
+            const h = wrap.clientHeight;
+            camera.aspect = w / Math.max(1, h);
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        }
+
+        // 環境光、房間氛圍光與點光源
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+        const keyLight = new THREE.DirectionalLight(0x00f2fe, 1.35);
+        keyLight.position.set(4, 6, 5);
+        scene.add(keyLight);
+        const rimLight = new THREE.PointLight(0xff3b5c, 1.8, 18);
+        rimLight.position.set(-3.5, 2.5, -2);
+        scene.add(rimLight);
+        const roomLampLight = new THREE.PointLight(0x38bdf8, 1.4, 20);
+        roomLampLight.position.set(4.8, 2.8, -3.5);
+        scene.add(roomLampLight);
+
+        // ==========================================
+        // 全景房間環境（房間牆面、全景落地窗、都市光景與書桌陳設）
+        // ==========================================
+        const roomGroup = new THREE.Group();
+        scene.add(roomGroup);
+
+        // 房間地板與科技網格
+        const roomFloorMat = new THREE.MeshStandardMaterial({ color: 0x070d1d, metalness: 0.45, roughness: 0.55 });
+        const roomFloor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.16, 14), roomFloorMat);
+        roomFloor.position.set(0, -1.28, -1.5);
+        roomGroup.add(roomFloor);
+
+        const floorGrid = new THREE.GridHelper(16, 20, 0x00f2fe, 0x1e293b);
+        floorGrid.position.set(0, -1.19, -1.5);
+        roomGroup.add(floorGrid);
+
+        // 後牆與側牆（留出中央全景落地窗開口）
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x0b142b, metalness: 0.25, roughness: 0.75 });
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 14), wallMat);
+        leftWall.position.set(-7.9, 1.8, -1.5);
+        roomGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 14), wallMat);
+        rightWall.position.set(7.9, 1.8, -1.5);
+        roomGroup.add(rightWall);
+
+        // 後牆左右側柱與上下樑，包圍全景觀景窗
+        const backWallLeft = new THREE.Mesh(new THREE.BoxGeometry(4.4, 6.2, 0.24), wallMat);
+        backWallLeft.position.set(-5.7, 1.8, -8.4);
+        roomGroup.add(backWallLeft);
+
+        const backWallRight = new THREE.Mesh(new THREE.BoxGeometry(4.4, 6.2, 0.24), wallMat);
+        backWallRight.position.set(5.7, 1.8, -8.4);
+        roomGroup.add(backWallRight);
+
+        const backWallTop = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.3, 0.24), wallMat);
+        backWallTop.position.set(0, 4.25, -8.4);
+        roomGroup.add(backWallTop);
+
+        const backWallBottom = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.1, 0.24), wallMat);
+        backWallBottom.position.set(0, -0.75, -8.4);
+        roomGroup.add(backWallBottom);
+
+        // 全景玻璃窗框與半透明玻璃
+        const glassMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.08 });
+        const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 3.8), glassMat);
+        glassPane.position.set(0, 1.7, -8.38);
+        roomGroup.add(glassPane);
+
+        // 窗外都市全景建築群
+        const skylineGroup = new THREE.Group();
+        skylineGroup.position.set(0, -1.2, -13.5);
+        roomGroup.add(skylineGroup);
+        const bldgMat = new THREE.MeshStandardMaterial({ color: 0x091124, emissive: 0x0ea5e9, emissiveIntensity: 0.12, roughness: 0.6 });
+        const bldgSpecs = [
+            [-6.5, 3.6, 1.8, 1.8], [-4.2, 5.2, 2.0, 2.0], [-1.8, 4.1, 1.7, 1.7],
+            [0.6, 6.0, 2.1, 2.1], [3.1, 4.5, 1.9, 1.9], [5.8, 5.5, 2.2, 2.2]
+        ];
+        bldgSpecs.forEach(([bx, bh, bw, bd]) => {
+            const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bldgMat);
+            bMesh.position.set(bx, bh / 2 - 1.2, 0);
+            skylineGroup.add(bMesh);
+        });
+
+        // 房間側邊鑑識工作桌、全息顯示面板與立燈
+        const deskMat = new THREE.MeshStandardMaterial({ color: 0x111c36, metalness: 0.5, roughness: 0.4 });
+        const sideDesk = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 1.1), deskMat);
+        sideDesk.position.set(-5.3, -0.25, -4.5);
+        roomGroup.add(sideDesk);
+
+        const deskLegL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.9), deskMat);
+        deskLegL.position.set(-6.5, -0.75, -4.5);
+        roomGroup.add(deskLegL);
+
+        const deskLegR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.9), deskMat);
+        deskLegR.position.set(-4.1, -0.75, -4.5);
+        roomGroup.add(deskLegR);
+
+        const wallMonitorMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe, wireframe: true, transparent: true, opacity: 0.45 });
+        const wallMonitor = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.2, 0.08), wallMonitorMat);
+        wallMonitor.position.set(-5.3, 1.15, -4.75);
+        wallMonitor.rotation.y = 0.25;
+        roomGroup.add(wallMonitor);
+
+        const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 3.4, 12), deskMat);
+        lampPole.position.set(5.4, 0.45, -4.2);
+        roomGroup.add(lampPole);
+
+        const lampShadeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+        const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.35, 16, 1, true), lampShadeMat);
+        lampShade.position.set(5.4, 2.15, -4.2);
+        roomGroup.add(lampShade);
+
+        // ==========================================
+        // 立體指揮台、全息光束與 3D 拿電話真人角色模型
+        // ==========================================
+        const stagePedestal = new THREE.Mesh(
+            new THREE.CylinderGeometry(2.35, 2.65, 0.24, 36),
+            new THREE.MeshStandardMaterial({ color: 0x0f1c38, metalness: 0.65, roughness: 0.3 })
+        );
+        stagePedestal.position.set(0, -1.06, 0);
+        scene.add(stagePedestal);
+
+        const holoRingMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.65 });
+        const holoRing = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.03, 16, 96), holoRingMat);
+        holoRing.rotation.x = Math.PI / 2;
+        holoRing.position.set(0, -0.92, 0);
+        scene.add(holoRing);
+
+        const scanBeamMat = new THREE.MeshBasicMaterial({
+            color: 0x00f2fe,
+            transparent: true,
+            opacity: 0.16,
+            side: THREE.DoubleSide
+        });
+        const scanBeam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.14), scanBeamMat);
+        scanBeam.position.set(0, 1.2, 0.45);
+        scene.add(scanBeam);
+
+        // 3D 角色階層建構
+        const actorRoot = new THREE.Group();
+        actorRoot.position.set(0, -0.92, 0);
+        scene.add(actorRoot);
+
+        const torsoMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.35, roughness: 0.55 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, metalness: 0.1, roughness: 0.65 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.2, roughness: 0.75 });
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+        const mouthMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+
+        // 軀幹與頸部
+        const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 1.25, 20), torsoMat);
+        torsoMesh.position.set(0, 1.15, 0);
+        actorRoot.add(torsoMesh);
+
+        const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.25, 16), skinMat);
+        neckMesh.position.set(0, 1.88, 0);
+        actorRoot.add(neckMesh);
+
+        // 頭部群組（含五官、眼皮眨眼與嘴巴開合）
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 2.25, 0.03);
+        actorRoot.add(headGroup);
+
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 24), skinMat);
+        headMesh.scale.set(0.95, 1.08, 0.96);
+        headGroup.add(headMesh);
+
+        const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.405, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+        hairMesh.position.set(0, 0.05, -0.02);
+        hairMesh.rotation.x = -0.18;
+        headGroup.add(hairMesh);
+
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), eyeMat);
+        leftEye.position.set(-0.13, 0.04, 0.34);
+        headGroup.add(leftEye);
+
+        const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), eyeMat);
+        rightEye.position.set(0.13, 0.04, 0.34);
+        headGroup.add(rightEye);
+
+        const eyelidMat = new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.65 });
+        const leftEyelid = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.015, 0.06), eyelidMat);
+        leftEyelid.position.set(-0.13, 0.075, 0.34);
+        headGroup.add(leftEyelid);
+
+        const rightEyelid = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.015, 0.06), eyelidMat);
+        rightEyelid.position.set(0.13, 0.075, 0.34);
+        headGroup.add(rightEyelid);
+
+        const mouthMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.04), mouthMat);
+        mouthMesh.position.set(0, -0.14, 0.34);
+        headGroup.add(mouthMesh);
+
+        // 右臂關節（拿電話主臂）
+        const rightShoulder = new THREE.Group();
+        rightShoulder.position.set(0.56, 1.62, 0);
+        actorRoot.add(rightShoulder);
+
+        const rightUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.56, 14), torsoMat);
+        rightUpperArm.position.set(0, -0.26, 0);
+        rightShoulder.add(rightUpperArm);
+
+        const rightElbow = new THREE.Group();
+        rightElbow.position.set(0, -0.54, 0);
+        rightShoulder.add(rightElbow);
+
+        const rightForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.54, 14), skinMat);
+        rightForearm.position.set(0, -0.24, 0.06);
+        rightForearm.rotation.x = -0.35;
+        rightElbow.add(rightForearm);
+
+        // 左臂關節（支援雙手握機或自然手勢）
+        const leftShoulder = new THREE.Group();
+        leftShoulder.position.set(-0.56, 1.62, 0);
+        actorRoot.add(leftShoulder);
+
+        const leftUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.56, 14), torsoMat);
+        leftUpperArm.position.set(0, -0.26, 0);
+        leftShoulder.add(leftUpperArm);
+
+        const leftElbow = new THREE.Group();
+        leftElbow.position.set(0, -0.54, 0);
+        leftShoulder.add(leftElbow);
+
+        const leftForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.54, 14), skinMat);
+        leftForearm.position.set(0, -0.24, 0.08);
+        leftForearm.rotation.x = -0.35;
+        leftElbow.add(leftForearm);
+
+        // 3D 智慧型手機模型（掛載於右手前臂末端）
+        const phoneGroup = new THREE.Group();
+        phoneGroup.position.set(0, -0.46, 0.22);
+        rightElbow.add(phoneGroup);
+
+        const phoneBody = new THREE.Mesh(
+            new THREE.BoxGeometry(0.24, 0.46, 0.032),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 })
+        );
+        phoneGroup.add(phoneBody);
+
+        const phoneScreenCanvas = document.createElement('canvas');
+        phoneScreenCanvas.width = 256;
+        phoneScreenCanvas.height = 440;
+        const phoneCtx = phoneScreenCanvas.getContext('2d');
+        const phoneTex = new THREE.CanvasTexture(phoneScreenCanvas);
+        const phoneScreenMat = new THREE.MeshBasicMaterial({ map: phoneTex });
+        const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.42), phoneScreenMat);
+        phoneScreen.position.set(0, 0, 0.018);
+        phoneGroup.add(phoneScreen);
+
+        const callWaveMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+        const callWaveRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.19, 32), callWaveMat);
+        callWaveRing.position.set(0, 0.14, 0.03);
+        phoneGroup.add(callWaveRing);
+
+        // 姿態目標設定（ear = 拿電話靠耳通話, show = 舉起手機展示畫面, twohand = 雙手握機操作）
+        let currentPoseMode = 'ear';
+        const poseTargets = {
+            ear: {
+                rShoulder: new THREE.Vector3(-1.15, 0.15, -0.25),
+                rElbow: new THREE.Vector3(-1.45, 0.2, 0.0),
+                lShoulder: new THREE.Vector3(-0.35, 0.1, 0.18),
+                lElbow: new THREE.Vector3(-0.45, 0, 0)
+            },
+            show: {
+                rShoulder: new THREE.Vector3(-0.95, -0.25, -0.15),
+                rElbow: new THREE.Vector3(-0.65, 0.15, 0.0),
+                lShoulder: new THREE.Vector3(-0.45, 0.15, 0.15),
+                lElbow: new THREE.Vector3(-0.55, 0, 0)
+            },
+            twohand: {
+                rShoulder: new THREE.Vector3(-0.92, -0.35, -0.12),
+                rElbow: new THREE.Vector3(-0.75, 0.25, 0.0),
+                lShoulder: new THREE.Vector3(-0.92, 0.35, 0.12),
+                lElbow: new THREE.Vector3(-0.75, -0.25, 0.0)
+            }
+        };
+
+        function setActorPose(mode) {
+            currentPoseMode = mode;
+            document.querySelectorAll('.pose-btn').forEach(btn => {
+                const active = btn.getAttribute('data-pose') === mode;
+                btn.className = active
+                    ? 'pose-btn px-3 py-1.5 rounded-xl bg-alertAmber/20 border border-alertAmber text-alertAmber font-bold transition-all'
+                    : 'pose-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-alertAmber font-bold transition-all';
+            });
+        }
+
+        document.querySelectorAll('.pose-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('click');
+                setActorPose(btn.getAttribute('data-pose') || 'ear');
+            });
+        });
+
+        // 鏡頭視角按鈕事件
+        document.querySelectorAll('.cam-preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('click');
+                roomOrbitActive = false;
+                const orbitBtn = document.getElementById('room-orbit-btn');
+                if (orbitBtn) {
+                    orbitBtn.textContent = '🌐 房間全景環繞：關';
+                    orbitBtn.className = 'px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-safeGreen font-bold transition-all';
+                }
+                const key = btn.getAttribute('data-cam');
+                const preset = CAM_PRESETS[key];
+                if (preset) {
+                    desiredCamPos.copy(preset.pos);
+                    desiredCamTarget.copy(preset.target);
+                }
+                document.querySelectorAll('.cam-preset-btn').forEach(b => {
+                    const act = b.getAttribute('data-cam') === key;
+                    b.className = act
+                        ? 'cam-preset-btn px-3 py-1.5 rounded-xl bg-cyberCyan/20 border border-cyberCyan text-cyberCyan font-bold transition-all'
+                        : 'cam-preset-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all';
+                });
+            });
+        });
+
+        // 房間全景環繞切換按鈕
+        document.getElementById('room-orbit-btn').addEventListener('click', (e) => {
+            playSound('click');
+            roomOrbitActive = !roomOrbitActive;
+            const btn = e.currentTarget;
+            if (roomOrbitActive) {
+                desiredCamTarget.copy(CAM_PRESETS.room.target);
+                btn.textContent = '🌐 房間全景環繞：開';
+                btn.className = 'px-3 py-1.5 rounded-xl bg-safeGreen/20 border border-safeGreen text-safeGreen font-bold transition-all';
+                document.querySelectorAll('.cam-preset-btn').forEach(b => {
+                    b.className = 'cam-preset-btn px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all';
+                });
+            } else {
+                desiredCamPos.copy(CAM_PRESETS.room.pos);
+                desiredCamTarget.copy(CAM_PRESETS.room.target);
+                btn.textContent = '🌐 房間全景環繞：關';
+                btn.className = 'px-3 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-safeGreen font-bold transition-all';
+            }
+        });
+
+        // 滑鼠拖曳旋轉與滾輪縮放（停止自動房間環繞以便手動檢視）
+        let isDragging3D = false;
+        let lastDragPt = { x: 0, y: 0 };
+        stage3DCanvas.addEventListener('mousedown', (e) => {
+            isDragging3D = true;
+            roomOrbitActive = false;
+            lastDragPt = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('mouseup', () => { isDragging3D = false; });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging3D) return;
+            const dx = e.clientX - lastDragPt.x;
+            const dy = e.clientY - lastDragPt.y;
+            desiredCamPos.x = Math.max(-9.5, Math.min(9.5, desiredCamPos.x - dx * 0.015));
+            desiredCamPos.y = Math.max(0.4, Math.min(4.8, desiredCamPos.y + dy * 0.012));
+            lastDragPt = { x: e.clientX, y: e.clientY };
+        });
+        stage3DCanvas.addEventListener('wheel', (e) => {
+            const dir = desiredCamPos.clone().sub(desiredCamTarget).normalize();
+            const dist = desiredCamPos.distanceTo(desiredCamTarget);
+            const nextDist = Math.max(2.1, Math.min(13.5, dist + e.deltaY * 0.004));
+            desiredCamPos.copy(desiredCamTarget).addScaledVector(dir, nextDist);
+        }, { passive: true });
+
+        window.addEventListener('resize', resize3D);
+        resize3D();
+
+        // ==========================================
+        // 7. 5 大偵探關卡資料、破綻掃描與最終判讀
+        // ==========================================
+        const CASES = [
+            {
+                id: 1,
+                title: '第 1 關：假親友拿電話急喊匯款',
+                tag: '視訊＋來電破綻',
+                callerName: '「表弟」視訊通話',
+                phoneNumber: '+886 988-XXX-214',
+                script: '「哥／姐，我現在拿著電話在警局外面，車禍急需 8 萬元和解，等下傳帳號給你！」',
+                isScam: true,
+                verdictSummary: '這是典型的 AI 深偽視訊與緊急借錢詐騙。來電顯示為境外竄改號碼，視訊中臉部邊緣閃爍且刻意迴避驗證。',
+                advice: '立即掛斷視訊，撥打表弟原本的手機號碼查證，並使用事先約定的「家庭通關密語」確認身分。',
+                hotspots: [
+                    { id: 'h1-1', label: '眼部與眨眼頻率異常', x: 50, y: 24, desc: '連續數秒未自然眨眼，且眼角邊緣出現輕微像素撕裂。' },
+                    { id: 'h1-2', label: '手持手機訊號與號碼異常', x: 67, y: 56, desc: '來電顯示帶有 +886 境外特徵，且通話中藉口訊號差催促掛斷。' },
+                    { id: 'h1-3', label: '口型與語音同步延遲', x: 50, y: 34, desc: '說話嘴型開合幅度與語音重音節奏存在輕微不同步。' }
+                ]
+            },
+            {
+                id: 2,
+                title: '第 2 關：主管／財務拿電話要求緊急轉帳',
+                tag: '企業高層話術',
+                callerName: '「營運總監」語音／視訊',
+                phoneNumber: '02-XXXX-8890',
+                script: '「我現在拿電話在客戶現場開會，這筆 45 萬尾款你先用公司帳戶轉過去，晚點補簽核！」',
+                isScam: true,
+                verdictSummary: '假冒主管要求繞過正常簽核流程緊急匯款，是高發的 BEC 商務詐騙手法。',
+                advice: '絕不單憑單一通話或訊息就辦理大額轉帳，務必依公司內控流程透過內部系統與主管當面或分機雙重確認。',
+                hotspots: [
+                    { id: 'h2-1', label: '背景光影與環境不一致', x: 46, y: 26, desc: '人物臉部光線偏冷藍，但後方房間立燈為暖色光源，缺乏真實環境反射。' },
+                    { id: 'h2-2', label: '電話通話催促緊急匯款', x: 66, y: 55, desc: '刻意營造「正在開會、時間緊迫」壓力，阻止你進行正常查證。' },
+                    { id: 'h2-3', label: '要求跳過標準審核流程', x: 52, y: 46, desc: '要求先轉帳再補簽核，違反財務風險控管原則。' }
+                ]
+            },
+            {
+                id: 3,
+                title: '第 3 關：假檢警拿電話說帳戶涉案',
+                tag: '公權力恐嚇',
+                callerName: '「地檢署書記官」來電',
+                phoneNumber: '+886 2-XXXX-1650',
+                script: '「你涉及洗錢防制法案件，現在拿電話配合偵查不公開，把存款提領出來交給專員監管！」',
+                isScam: true,
+                verdictSummary: '檢警與司法機關絕不會要求民眾提領現金交由專員「監管帳戶」，也不會要求保密不准查證。',
+                advice: '聽到「監管帳戶、偵查不公開、傳真/LINE 公文」立刻掛斷，直接撥打 165 反詐騙專線查證。',
+                hotspots: [
+                    { id: 'h3-1', label: '神情嚴肅製造恐慌壓力', x: 50, y: 25, desc: '刻意配合威嚇語氣施壓，意圖讓受害者失去冷靜判斷力。' },
+                    { id: 'h3-2', label: '手持電話要求全程保密', x: 66, y: 56, desc: '要求通話中不得掛斷或告訴親友，屬於典型詐騙控制手法。' },
+                    { id: 'h3-3', label: '聲稱需交付現金監管', x: 50, y: 45, desc: '台灣司法機關無「監管帳戶」制度，凡要求交錢皆為詐騙。' }
+                ]
+            },
+            {
+                id: 4,
+                title: '第 4 關：家人正常拿電話報平安',
+                tag: '真實日常通話',
+                callerName: '「媽媽」日常視訊來電',
+                phoneNumber: '09XX-XXX-520',
+                script: '「我剛走到捷運站了，晚餐想買你愛吃的滷味，順便問你要不要加一碗湯？」',
+                isScam: false,
+                verdictSummary: '這是正常的日常親友通話：光影自然、眨眼與口型同步、無金錢匯款要求，且內容符合日常互動脈絡。',
+                advice: '即使遇到看似正常的通話，仍可保持良好的防詐習慣；一旦涉及金錢或個資，務必多一分查證。',
+                hotspots: [
+                    { id: 'h4-1', label: '自然眨眼與五官清晰', x: 50, y: 24, desc: '眼部輪廓清晰自然，眨眼節奏正常，無 AI 合成邊緣模糊。' },
+                    { id: 'h4-2', label: '正常手持通話報平安', x: 66, y: 56, desc: '通話內容為日常行程與晚餐詢問，無任何轉帳或匯款誘導。' },
+                    { id: 'h4-3', label: '語音與唇形自然協調', x: 50, y: 34, desc: '發音與嘴型同步，無延遲或機械式停頓。' }
+                ]
+            },
+            {
+                id: 5,
+                title: '第 5 關：高階混合深偽突擊挑戰',
+                tag: '限時實戰判讀',
+                callerName: '「投資顧問／假冒友人」混合來電',
+                phoneNumber: '+1 800-XXX-9988',
+                script: '「我拿電話在交易所VIP室，這檔代操保證獲利 35%，限時 10 分鐘內匯款入會！」',
+                isScam: true,
+                verdictSummary: '結合境外號碼、限時施壓、高獲利話術與深偽影像的複合式詐騙。',
+                advice: '凡涉及「保證獲利、限時匯款、境外來電」皆屬高危警訊，請立即終止交易並撥打 165 求助。',
+                hotspots: [
+                    { id: 'h5-1', label: '深偽臉部光影跳動', x: 49, y: 24, desc: '高壓光影下臉頰與鼻翼出現微幅色塊跳動。' },
+                    { id: 'h5-2', label: '境外來電與限時施壓', x: 67, y: 55, desc: '利用「限時 10 分鐘」製造急迫感，逼迫倉促匯款。' },
+                    { id: 'h5-3', label: '保證獲利代操話術', x: 50, y: 44, desc: '宣稱高報酬保證獲利，符合假投資詐騙核心特徵。' }
+                ]
+            }
+        ];
+
+        let currentCaseIdx = 0;
+        let scannedHotspotIds = new Set();
+        let caseScore = 0;
+        let badgesCount = 0;
+        let challengeTimer = null;
+        let challengeSeconds = 45;
+        let totalSolvedCases = 0;
+
+        // 載入本機進度
+        function loadSavedProgress() {
+            try {
+                const raw = localStorage.getItem('shieldtw_3d_detective_v1');
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                caseScore = Number(data.score) || 0;
+                badgesCount = Number(data.badges) || 0;
+                totalSolvedCases = Number(data.solved) || 0;
+            } catch (e) {}
+            updateTopStats();
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('shieldtw_3d_detective_v1', JSON.stringify({
+                    score: caseScore,
+                    badges: badgesCount,
+                    solved: totalSolvedCases
+                }));
+            } catch (e) {}
+            updateTopStats();
+        }
+
+        function updateTopStats() {
+            document.getElementById('hud-score').textContent = caseScore;
+            document.getElementById('hud-badges').textContent = badgesCount;
+            const rankEl = document.getElementById('hud-rank');
+            if (caseScore >= 800) rankEl.textContent = '首席防詐指揮官';
+            else if (caseScore >= 450) rankEl.textContent = '資深鑑識偵探';
+            else if (caseScore >= 150) rankEl.textContent = '見習防詐偵探';
+            else rankEl.textContent = '新手偵探';
+        }
+
+        function renderCaseTabs() {
+            const tabsEl = document.getElementById('case-tabs');
+            tabsEl.innerHTML = '';
+            CASES.forEach((c, idx) => {
+                const active = idx === currentCaseIdx;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = active
+                    ? 'px-3.5 py-2 rounded-xl bg-cyberCyan text-stageDark font-black text-xs transition-all'
+                    : 'px-3.5 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold text-xs transition-all';
+                btn.textContent = `關卡 ${c.id}`;
+                btn.addEventListener('click', () => {
+                    playSound('click');
+                    selectCase(idx);
+                });
+                tabsEl.appendChild(btn);
+            });
+        }
+
+        function renderHotspots() {
+            const layer = document.getElementById('hotspot-layer');
+            const c = CASES[currentCaseIdx];
+            layer.innerHTML = '';
+            c.hotspots.forEach((hs, idx) => {
+                const found = scannedHotspotIds.has(hs.id);
+                const pin = document.createElement('button');
+                pin.type = 'button';
+                pin.style.left = `${hs.x}%`;
+                pin.style.top = `${hs.y}%`;
+                pin.className = `hotspot-pin pointer-events-auto -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-2 font-mono text-xs font-black flex items-center justify-center transition-all ${
+                    found
+                        ? 'bg-safeGreen/30 border-safeGreen text-safeGreen'
+                        : 'bg-alertRed/25 border-alertRed text-white hover:scale-110'
+                }`;
+                pin.textContent = found ? '✓' : String(idx + 1);
+                pin.title = hs.label;
+                pin.addEventListener('click', () => {
+                    if (scannedHotspotIds.has(hs.id)) return;
+                    scannedHotspotIds.add(hs.id);
+                    caseScore += 50;
+                    playSound('scan');
+                    saveProgress();
+                    renderHotspots();
+                    const notesEl = document.getElementById('forensic-notes');
+                    if (scannedHotspotIds.size === 1) notesEl.innerHTML = '';
+                    const card = document.createElement('div');
+                    card.className = 'p-3 rounded-xl bg-slate-900/90 border border-safeGreen/40 text-xs';
+                    card.innerHTML = `<div class="font-bold text-safeGreen mb-0.5">🔍 ${hs.label}（+50分）</div><div class="text-slate-300">${hs.desc}</div>`;
+                    notesEl.appendChild(card);
+                    document.getElementById('scan-progress-text').textContent = `破綻掃描進度：${scannedHotspotIds.size} / ${c.hotspots.length}`;
+                });
+                layer.appendChild(pin);
+            });
+        }
+
+        function selectCase(idx) {
+            currentCaseIdx = idx;
+            scannedHotspotIds.clear();
+            const c = CASES[currentCaseIdx];
+            renderCaseTabs();
+            renderHotspots();
+
+            document.getElementById('case-title').textContent = c.title;
+            document.getElementById('case-tag').textContent = c.tag;
+            document.getElementById('case-caller').textContent = c.callerName;
+            document.getElementById('case-phone').textContent = `來電：${c.phoneNumber}`;
+            document.getElementById('case-script').textContent = c.script;
+            document.getElementById('scan-progress-text').textContent = `破綻掃描進度：0 / ${c.hotspots.length}`;
+            document.getElementById('forensic-notes').innerHTML = '<div class="text-xs text-slate-400">點擊畫面上的破綻熱區標記（1、2、3），蒐集鑑識線索並獲得加分。</div>';
+            document.getElementById('verdict-result-box').classList.add('hidden');
+            document.getElementById('btn-verdict-scam').disabled = false;
+            document.getElementById('btn-verdict-safe').disabled = false;
+
+            // 第 5 關啟動限時突擊計時器
+            if (challengeTimer) {
+                clearInterval(challengeTimer);
+                challengeTimer = null;
+            }
+            const timerBadge = document.getElementById('challenge-timer-badge');
+            if (c.id === 5) {
+                challengeSeconds = 45;
+                timerBadge.classList.remove('hidden');
+                document.getElementById('challenge-timer-text').textContent = `${challengeSeconds}s`;
+                challengeTimer = setInterval(() => {
+                    challengeSeconds--;
+                    document.getElementById('challenge-timer-text').textContent = `${challengeSeconds}s`;
+                    if (challengeSeconds <= 0) {
+                        clearInterval(challengeTimer);
+                        challengeTimer = null;
+                        showToast('突擊倒數結束，請盡快完成最終判讀！', '⏱️', '#ffb800');
+                    }
+                }, 1000);
+            } else {
+                timerBadge.classList.add('hidden');
+            }
+        }
+
+        function submitVerdict(userThinksScam) {
+            const c = CASES[currentCaseIdx];
+            const isRight = userThinksScam === c.isScam;
+            document.getElementById('btn-verdict-scam').disabled = true;
+            document.getElementById('btn-verdict-safe').disabled = true;
+            if (challengeTimer) {
+                clearInterval(challengeTimer);
+                challengeTimer = null;
+            }
+
+            const box = document.getElementById('verdict-result-box');
+            const grade = scannedHotspotIds.size >= 3 && isRight ? 'S' : (isRight ? 'A' : 'B');
+            const bonus = isRight ? 120 : 20;
+            caseScore += bonus;
+            if (isRight) {
+                badgesCount += 1;
+                totalSolvedCases += 1;
+                playSound('success');
+            } else {
+                playSound('error');
+            }
+            saveProgress();
+
+            box.className = `mt-4 p-4 rounded-2xl border text-xs sm:text-sm space-y-2 ${
+                isRight ? 'bg-safeGreen/15 border-safeGreen/50 text-emerald-100' : 'bg-alertRed/15 border-alertRed/50 text-rose-100'
+            }`;
+            box.innerHTML = `
+                <div class="flex items-center justify-between font-black text-base">
+                    <span>${isRight ? '✅ 判讀正確！防詐成功' : '⚠️ 判讀有誤！請留意破綻'}</span>
+                    <span class="px-2.5 py-0.5 rounded-lg bg-black/40 text-alertAmber font-mono">評級 ${grade}｜+${bonus}分</span>
+                </div>
+                <p class="text-slate-200 leading-relaxed">${c.verdictSummary}</p>
+                <p class="text-cyberCyan font-medium">💡 防詐建議：${c.advice}</p>
+                <div class="pt-2 flex flex-wrap gap-2">
+                    <button id="next-case-btn" type="button" class="px-4 py-2 rounded-xl bg-cyberCyan text-stageDark font-black text-xs hover:bg-cyan-300 transition-all">
+                        ${currentCaseIdx < CASES.length - 1 ? '前往下一關 →' : '回到第一關重新挑戰 ↻'}
+                    </button>
+                </div>
+            `;
+            box.classList.remove('hidden');
+
+            document.getElementById('next-case-btn').addEventListener('click', () => {
+                playSound('click');
+                selectCase((currentCaseIdx + 1) % CASES.length);
+            });
+        }
+
+        document.getElementById('btn-verdict-scam').addEventListener('click', () => submitVerdict(true));
+        document.getElementById('btn-verdict-safe').addEventListener('click', () => submitVerdict(false));
+
+        document.getElementById('reset-save-btn').addEventListener('click', () => {
+            playSound('click');
+            caseScore = 0;
+            badgesCount = 0;
+            totalSolvedCases = 0;
+            saveProgress();
+            showToast('偵探積分與徽章進度已重設', '🔄', '#00f2fe');
+        });
+
+        // ==========================================
+        // 8. 動態繪製手機螢幕紋理與 3D 動畫主迴圈
+        // ==========================================
+        let simTime = 0;
+        const liveStageHex = new THREE.Color(0x00f2fe);
+
+        function drawPhoneScreenTexture(t) {
+            const c = CASES[currentCaseIdx];
+            phoneCtx.fillStyle = '#071124';
+            phoneCtx.fillRect(0, 0, phoneScreenCanvas.width, phoneScreenCanvas.height);
+
+            phoneCtx.strokeStyle = c.isScam ? '#ff3b5c' : '#10b981';
+            phoneCtx.lineWidth = 6;
+            phoneCtx.strokeRect(10, 10, 236, 420);
+
+            phoneCtx.fillStyle = c.isScam ? '#ff3b5c' : '#10b981';
+            phoneCtx.font = 'bold 20px sans-serif';
+            phoneCtx.textAlign = 'center';
+            phoneCtx.fillText(c.isScam ? 'CALL ALERT' : 'LIVE CALL', 128, 56);
+
+            const r = 42 + Math.sin(t * 5) * 8;
+            phoneCtx.beginPath();
+            phoneCtx.arc(128, 155, r, 0, Math.PI * 2);
+            phoneCtx.strokeStyle = 'rgba(0, 242, 254, 0.75)';
+            phoneCtx.lineWidth = 4;
+            phoneCtx.stroke();
+
+            phoneCtx.fillStyle = '#ffffff';
+            phoneCtx.font = 'bold 18px sans-serif';
+            phoneCtx.fillText(c.phoneNumber, 128, 255);
+
+            phoneCtx.fillStyle = '#94a3b8';
+            phoneCtx.font = '15px sans-serif';
+            phoneCtx.fillText(c.tag, 128, 290);
+
+            const barW = 80 + Math.sin(t * 8) * 45;
+            phoneCtx.fillStyle = c.isScam ? '#ff3b5c' : '#00f2fe';
+            phoneCtx.fillRect(128 - barW / 2, 345, barW, 12);
+
+            phoneTex.needsUpdate = true;
+        }
+
+        function animate3DStage() {
+            requestAnimationFrame(animate3DStage);
+            simTime += 0.016;
+
+            const currentCase = CASES[currentCaseIdx];
+            const targetHex = currentCase.isScam ? 0xff3b5c : 0x00f2fe;
+            liveStageHex.setHex(targetHex);
+
+            // 角色微動、眨眼與嘴巴開合說話
+            actorRoot.position.y = -0.92 + Math.sin(simTime * 2.1) * 0.025;
+            headGroup.rotation.y = Math.sin(simTime * 1.4) * 0.14;
+            headGroup.rotation.z = Math.cos(simTime * 1.1) * 0.04;
+
+            const blinkCycle = simTime % 3.6;
+            const isBlinking = blinkCycle > 3.42;
+            leftEyelid.scale.y = isBlinking ? 5.2 : 1.0;
+            rightEyelid.scale.y = isBlinking ? 5.2 : 1.0;
+
+            const talkOpen = 0.45 + Math.abs(Math.sin(simTime * 7.5)) * 1.35;
+            mouthMesh.scale.y = talkOpen;
+
+            // 手臂與拿電話姿態平滑過渡
+            const pose = poseTargets[currentPoseMode] || poseTargets.ear;
+            rightShoulder.rotation.x += (pose.rShoulder.x - rightShoulder.rotation.x) * 0.1;
+            rightShoulder.rotation.y += (pose.rShoulder.y - rightShoulder.rotation.y) * 0.1;
+            rightShoulder.rotation.z += (pose.rShoulder.z - rightShoulder.rotation.z) * 0.1;
+
+            rightElbow.rotation.x += (pose.rElbow.x - rightElbow.rotation.x) * 0.1;
+            rightElbow.rotation.y += (pose.rElbow.y - rightElbow.rotation.y) * 0.1;
+            rightElbow.rotation.z += (pose.rElbow.z - rightElbow.rotation.z) * 0.1;
+
+            leftShoulder.rotation.x += (pose.lShoulder.x - leftShoulder.rotation.x) * 0.1;
+            leftShoulder.rotation.y += (pose.lShoulder.y - leftShoulder.rotation.y) * 0.1;
+            leftShoulder.rotation.z += (pose.lShoulder.z - leftShoulder.rotation.z) * 0.1;
+
+            leftElbow.rotation.x += (pose.lElbow.x - leftElbow.rotation.x) * 0.1;
+            leftElbow.rotation.y += (pose.lElbow.y - leftElbow.rotation.y) * 0.1;
+            leftElbow.rotation.z += (pose.lElbow.z - leftElbow.rotation.z) * 0.1;
+
+            // 來電訊號波紋與全息掃描光束
+            const waveScale = 1 + ((simTime * 1.4) % 1) * 1.5;
+            callWaveRing.scale.set(waveScale, waveScale, 1);
+            callWaveMat.opacity = (1 - ((simTime * 1.4) % 1)) * 0.6;
+            callWaveMat.color.copy(liveStageHex);
+
+            scanBeam.position.y = 0.8 + Math.sin(simTime * 2.2) * 1.15;
+            scanBeamMat.color.copy(liveStageHex);
+            holoRingMat.color.copy(liveStageHex);
+
+            drawPhoneScreenTexture(simTime);
+
+            // 鏡頭位置與焦點平滑過渡（支援房間全景環繞）
+            if (roomOrbitActive) {
+                roomOrbitAngle += 0.0045;
+                const radius = 9.2;
+                desiredCamPos.set(
+                    Math.sin(roomOrbitAngle) * radius,
+                    2.5 + Math.sin(roomOrbitAngle * 0.7) * 0.45,
+                    Math.cos(roomOrbitAngle) * radius - 1.0
+                );
+                desiredCamTarget.set(0, 0.9, -1.2);
+            }
+            camera.position.lerp(desiredCamPos, 0.07);
+            currentLookAt.lerp(desiredCamTarget, 0.07);
+            camera.lookAt(currentLookAt);
+
+            // 房間與全息面板動態微光
+            wallMonitorMat.color.copy(liveStageHex);
+            wallMonitor.rotation.y = 0.25 + Math.sin(simTime * 1.2) * 0.04;
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            loadSavedProgress();
+            selectCase(0);
+            setActorPose('ear');
+            animate3DStage();
+        };
+    </script>
+</body>
+</html>
