@@ -83,6 +83,12 @@
             box-shadow: 0 0 14px rgba(255, 59, 92, 0.75);
         }
 
+        .room-hotspot-pin {
+            position: absolute;
+            z-index: 20;
+            box-shadow: 0 0 14px rgba(0, 242, 254, 0.7);
+        }
+
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -128,6 +134,15 @@
                     <span class="text-slate-400">徽章：</span>
                     <span id="hud-badges" class="font-black text-safeGreen font-mono">0</span>
                 </div>
+                <button id="badge-wall-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-alertAmber/40 text-alertAmber hover:bg-alertAmber/15 font-bold transition-all">
+                    🏅 徽章牆
+                </button>
+                <button id="open-dictionary-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-safeGreen/40 text-safeGreen hover:bg-safeGreen/15 font-bold transition-all">
+                    📖 話術辭典
+                </button>
+                <button id="open-lobby-btn" type="button" class="px-3 py-1.5 rounded-xl bg-cyberCyan/20 border border-cyberCyan/60 text-cyberCyan hover:bg-cyberCyan hover:text-stageDark font-black transition-all">
+                    🏛️ 豪華大廳
+                </button>
                 <button id="sound-toggle-btn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/80 border border-cyberCyan/40 text-cyberCyan hover:bg-cyberCyan/15 font-bold transition-all">
                     <span id="sound-icon">🔊</span> <span id="sound-label" class="hidden sm:inline">音效開</span>
                 </button>
@@ -145,7 +160,15 @@
 
         <!-- 關卡選擇列 -->
         <div class="glass-panel rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div id="case-tabs" class="flex flex-wrap items-center gap-2"></div>
+            <div class="w-full space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-bold text-cyberCyan">🎮 偵探關卡選擇（共 <span id="total-cases-count">65</span> 關）</span>
+                    <span id="solved-cases-summary" class="font-mono text-safeGreen">已通關：0 / 65</span>
+                </div>
+                <div id="case-tabs" class="flex flex-wrap items-center gap-1.5 max-h-32 overflow-y-auto pr-1"></div>
+            </div>
+                <div id="case-tabs" class="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto pr-1"></div>
+            </div>
             <div id="challenge-timer-badge" class="hidden px-3.5 py-1.5 rounded-xl bg-alertRed/20 border border-alertRed/60 text-alertRed font-mono text-xs font-black">
                 ⏱️ 突擊倒數：<span id="challenge-timer-text">45s</span>
             </div>
@@ -162,8 +185,11 @@
                         </span>
                         <h2 id="case-title" class="text-lg sm:text-xl font-black text-white mt-1">第 1 關</h2>
                     </div>
-                    <div class="text-xs text-slate-400">
-                        拖曳旋轉／滾輪縮放 3D 場景
+                    <div class="flex items-center gap-2">
+                        <button id="room-clues-toggle-btn" type="button" class="px-3 py-1 rounded-xl bg-cyberCyan/15 border border-cyberCyan/40 text-cyberCyan hover:bg-cyberCyan/25 font-bold text-xs transition-all">
+                            🏠 房間線索標記：開
+                        </button>
+                        <span class="hidden sm:inline text-xs text-slate-400">拖曳旋轉／滾輪縮放</span>
                     </div>
                 </div>
 
@@ -171,6 +197,7 @@
                 <div id="stage-3d-wrapper">
                     <canvas id="stage-3d-canvas"></canvas>
                     <div id="hotspot-layer" class="absolute inset-0 pointer-events-none"></div>
+                    <div id="room-hotspot-layer" class="absolute inset-0 pointer-events-none"></div>
                 </div>
 
                 <!-- 鏡頭視角與全景環繞控制列 -->
@@ -212,27 +239,77 @@
                             雙手握機操作
                         </button>
                     </div>
+                    <!-- 拿電話狀態與視訊干擾強度控制 -->
+                    <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button id="call-state-ring" type="button" data-call="ring" class="call-state-btn px-2.5 py-1 rounded-lg bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all">
+                                🔔 來電響鈴
+                            </button>
+                            <button id="call-state-active" type="button" data-call="active" class="call-state-btn px-2.5 py-1 rounded-lg bg-safeGreen/20 border border-safeGreen text-safeGreen font-bold transition-all">
+                                📞 接聽通話中
+                            </button>
+                            <button id="call-state-hangup" type="button" data-call="hangup" class="call-state-btn px-2.5 py-1 rounded-lg bg-slate-900/80 border border-white/15 text-slate-300 hover:border-alertRed font-bold transition-all">
+                                📵 掛斷拒接
+                            </button>
+                        </div>
+                        <label class="flex items-center gap-2 text-[11px] text-slate-300">
+                            <span>視訊干擾：</span>
+                            <input id="interference-slider" type="range" min="0" max="100" value="35" class="w-24 accent-cyan-400 cursor-pointer">
+                            <span id="interference-val" class="font-mono text-cyberCyan w-8 text-right">35%</span>
+                        </label>
+                    </div>
                 </div>
             </div>
 
             <!-- 右側（5欄）：通話情報、破綻鑑識筆記與最終判讀 -->
             <div class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-6 space-y-5">
                 <!-- 來電與話術情報卡 -->
-                <div class="rounded-2xl bg-slate-950/85 border border-white/10 p-4 space-y-2">
+                <div class="rounded-2xl bg-slate-950/85 border border-white/10 p-4 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span id="case-caller" class="font-black text-white text-sm">來電對象</span>
-                        <span id="case-phone" class="font-mono text-cyberCyan">來電號碼</span>
+                        <div class="flex items-center gap-2">
+                            <span id="case-phone" class="font-mono text-cyberCyan">來電號碼</span>
+                            <button id="speak-script-btn" type="button" class="px-2.5 py-1 rounded-lg bg-cyberCyan/15 border border-cyberCyan/40 text-cyberCyan hover:bg-cyberCyan hover:text-stageDark font-bold text-[11px] transition-all">
+                                🔈 語音朗讀
+                            </button>
+                        </div>
                     </div>
                     <p id="case-script" class="text-sm text-amber-200 leading-relaxed bg-amber-500/10 border border-amber-400/25 rounded-xl p-3"></p>
+                </div>
+
+                <!-- 實戰查證輔助區（家庭通關密語／回撥查證） -->
+                <div class="rounded-2xl bg-slate-900/75 border border-cyberCyan/25 p-3.5 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-cyberCyan">🛡️ 偵探查證工具箱</span>
+                        <span id="verify-status-tag" class="text-[11px] text-slate-400">未執行查證</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <button id="btn-check-callback" type="button" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-white/15 hover:border-cyberCyan text-slate-200 font-bold transition-all">
+                            📞 原門號回撥查證
+                        </button>
+                        <button id="btn-check-passcode" type="button" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-white/15 hover:border-alertAmber text-slate-200 font-bold transition-all">
+                            🔐 詢問家庭通關密語
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 text-[11px]">
+                        <span class="text-slate-400 shrink-0">自訂密語：</span>
+                        <input id="custom-passcode-input" type="text" maxlength="16" value="紅豆餅" class="flex-1 rounded-lg bg-slate-950 border border-white/15 px-2.5 py-1 text-white focus:border-alertAmber focus:outline-none" placeholder="輸入你的家庭通關密語">
+                    </div>
+                    <p id="verify-output-text" class="text-xs text-slate-300 leading-relaxed"></p>
                 </div>
 
                 <!-- 破綻掃描進度與鑑識筆記 -->
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between text-xs">
-                        <span class="font-bold text-white">🔎 破綻熱區鑑識筆記</span>
-                        <span id="scan-progress-text" class="font-mono text-safeGreen font-bold">破綻掃描進度：0 / 3</span>
+                        <span class="font-bold text-white">🔎 破綻熱區與房間線索筆記</span>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-auto-scan" type="button" class="px-2 py-0.5 rounded-md bg-safeGreen/15 border border-safeGreen/40 text-safeGreen hover:bg-safeGreen hover:text-stageDark font-bold text-[11px] transition-all">
+                                ⚡ 一鍵掃描
+                            </button>
+                            <span id="scan-progress-text" class="font-mono text-safeGreen font-bold">破綻掃描進度：0 / 3</span>
+                        </div>
                     </div>
-                    <div id="forensic-notes" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                    <div id="forensic-notes" class="space-y-2 max-h-44 overflow-y-auto pr-1"></div>
                 </div>
 
                 <!-- 最終判讀按鈕 -->
@@ -268,6 +345,107 @@
         </div>
     </footer>
 
+    <!-- 偵探徽章牆 Modal -->
+    <div id="badge-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+        <div class="glass-panel w-full max-w-xl rounded-3xl border border-alertAmber/40 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-white">🏅 偵探徽章與通關紀錄</h3>
+                <button id="close-badge-modal-btn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-alertRed/30 text-slate-200 font-bold">✕</button>
+            </div>
+            <div id="badge-wall-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- 豪華大廳 (Grand Lobby) Modal -->
+    <div id="lobby-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-5xl max-h-[90vh] rounded-3xl border border-cyberCyan/45 flex flex-col overflow-hidden shadow-2xl">
+            <!-- 大廳標題列 -->
+            <div class="px-5 sm:px-7 py-4 border-b border-white/10 bg-slate-950/75 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-cyberCyan/20 border border-cyberCyan/60 flex items-center justify-center text-xl">🏛️</div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-black text-white tracking-wide">反詐防線：<span class="text-cyberCyan">豪華任務大廳 (Grand Lobby)</span></h3>
+                        <p class="text-[11px] text-slate-400">總覽 65 個 3D 真人拿電話偵探關卡、分類篩選與一鍵出發</p>
+                    </div>
+                </div>
+                <button id="close-lobby-modal-btn" type="button" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-alertRed/30 text-slate-200 font-bold">✕</button>
+            </div>
+
+            <!-- 大廳內容區 -->
+            <div class="p-5 sm:p-7 overflow-y-auto flex-1 space-y-5">
+                <!-- 頂部統計儀表板 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-white/10">
+                        <div class="text-[11px] text-slate-400">目前階級</div>
+                        <div id="lobby-rank" class="text-sm font-black text-cyberCyan mt-1">新手偵探</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-amber-400/30">
+                        <div class="text-[11px] text-slate-400">累計積分</div>
+                        <div id="lobby-score" class="text-lg font-black text-alertAmber font-mono mt-0.5">0</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-safeGreen/30">
+                        <div class="text-[11px] text-slate-400">通關進度</div>
+                        <div id="lobby-progress" class="text-lg font-black text-safeGreen font-mono mt-0.5">0 / 65</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-cyberCyan/30">
+                        <div class="text-[11px] text-slate-400">獲得徽章</div>
+                        <div id="lobby-badges" class="text-lg font-black text-white font-mono mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- 快速出擊按鈕 -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950/70 border border-cyberCyan/25 rounded-2xl p-3.5">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <button id="lobby-continue-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyberCyan to-blue-500 text-stageDark font-black hover:opacity-95 transition-all">
+                            ▶ 繼續挑戰未通關關卡
+                        </button>
+                        <button id="lobby-random-btn" type="button" class="px-4 py-2 rounded-xl bg-alertAmber/20 border border-alertAmber/60 text-alertAmber hover:bg-alertAmber hover:text-stageDark font-bold transition-all">
+                            🎲 隨機抽一關演練
+                        </button>
+                    </div>
+                    <div class="w-full sm:w-48">
+                        <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                            <span>大廳征服率</span>
+                            <span id="lobby-percent" class="text-cyberCyan font-mono font-bold">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="lobby-progress-bar" class="h-full bg-gradient-to-r from-cyberCyan to-safeGreen transition-all duration-500" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分類篩選列 -->
+                <div id="lobby-filter-bar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-filter="all" class="lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-cyberCyan text-stageDark font-black transition-all">全部 65 關</button>
+                        <button type="button" data-filter="scam" class="lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-alertRed font-bold transition-all">🚨 高風險詐騙</button>
+                        <button type="button" data-filter="safe" class="lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-safeGreen font-bold transition-all">✅ 日常真實通話</button>
+                        <button type="button" data-filter="uncleared" class="lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-alertAmber font-bold transition-all">🔓 尚未通關</button>
+                        <button type="button" data-filter="cleared" class="lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-safeGreen font-bold transition-all">✓ 已通關</button>
+                    </div>
+                    <input id="lobby-search-input" type="text" placeholder="🔍 搜尋關卡關鍵字（如：投資、ATM、家人）" class="w-full sm:w-64 rounded-xl bg-slate-950/90 border border-white/15 px-3 py-1.5 text-xs text-white focus:border-cyberCyan focus:outline-none">
+                </div>
+
+                <!-- 關卡卡片網格 -->
+                <div id="lobby-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 防詐話術拆解辭典 Modal -->
+    <div id="dictionary-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-panel w-full max-w-2xl max-h-[85vh] rounded-3xl border border-safeGreen/45 flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 border-b border-white/10 bg-slate-950/75 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-black text-white">📖 反詐實戰話術拆解辭典</h3>
+                    <p class="text-[11px] text-slate-400">快速辨識高危關鍵字與對應防詐行動</p>
+                </div>
+                <button id="close-dictionary-modal-btn" type="button" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-alertRed/30 text-slate-200 font-bold">✕</button>
+            </div>
+            <div id="dictionary-list" class="p-6 overflow-y-auto space-y-3 text-xs sm:text-sm"></div>
+        </div>
+    </div>
+
     <!-- 提示 Toast -->
     <div id="toast-banner" class="fixed bottom-20 right-4 z-50 hidden max-w-sm glass-panel rounded-2xl px-4 py-3 text-xs sm:text-sm text-white flex items-center gap-2.5 shadow-2xl">
         <span id="toast-icon">🕵️</span>
@@ -276,7 +454,7 @@
 
     <script>
         // ==========================================
-        // 4. Web Audio 合成音效與 Toast 提示
+        // 4. Web Audio 合成音效、語音朗讀與 Toast 提示
         // ==========================================
         let soundEnabled = true;
         let audioCtx = null;
@@ -341,10 +519,30 @@
             }
         }
 
+        function speakText(text) {
+            if (!soundEnabled) {
+                showToast('目前為靜音模式，請先開啟音效', '🔇', '#ffb800');
+                return;
+            }
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = 'zh-TW';
+                utter.rate = 1.0;
+                window.speechSynthesis.speak(utter);
+            } else {
+                playSound('scan');
+                showToast('此瀏覽器不支援語音合成，已切換為音效提示', '🔊', '#00f2fe');
+            }
+        }
+
         document.getElementById('sound-toggle-btn').addEventListener('click', () => {
             soundEnabled = !soundEnabled;
             document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
             document.getElementById('sound-label').textContent = soundEnabled ? '音效開' : '靜音';
+            if (!soundEnabled && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
             if (soundEnabled) playSound('click');
         });
 
@@ -521,6 +719,13 @@
         holoRing.position.set(0, -0.92, 0);
         scene.add(holoRing);
 
+        // 豪華指揮台外圍金色防禦環（隨關卡與積分動態旋轉）
+        const deluxeGoldRingMat = new THREE.MeshBasicMaterial({ color: 0xffb800, transparent: true, opacity: 0.42 });
+        const deluxeGoldRing = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.022, 16, 120), deluxeGoldRingMat);
+        deluxeGoldRing.rotation.x = Math.PI / 2.3;
+        deluxeGoldRing.position.set(0, -0.88, 0);
+        scene.add(deluxeGoldRing);
+
         const scanBeamMat = new THREE.MeshBasicMaterial({
             color: 0x00f2fe,
             transparent: true,
@@ -688,6 +893,43 @@
             });
         });
 
+        // 拿電話通話狀態（ring / active / hangup）與視訊干擾強度控制
+        let currentCallState = 'active';
+        let interferenceLevel = 0.35;
+
+        function setCallState(mode) {
+            currentCallState = mode;
+            document.querySelectorAll('.call-state-btn').forEach(btn => {
+                const act = btn.getAttribute('data-call') === mode;
+                if (mode === 'hangup' && act) {
+                    btn.className = 'call-state-btn px-2.5 py-1 rounded-lg bg-alertRed/25 border border-alertRed text-alertRed font-bold transition-all';
+                } else if (act) {
+                    btn.className = 'call-state-btn px-2.5 py-1 rounded-lg bg-safeGreen/20 border border-safeGreen text-safeGreen font-bold transition-all';
+                } else {
+                    btn.className = 'call-state-btn px-2.5 py-1 rounded-lg bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all';
+                }
+            });
+            if (mode === 'hangup') {
+                showToast('已掛斷可疑通話，切斷詐騙操控！', '📵', '#ff3b5c');
+            } else if (mode === 'ring') {
+                showToast('來電響鈴中，注意檢視來電號碼與視訊畫面', '🔔', '#00f2fe');
+            }
+        }
+
+        document.querySelectorAll('.call-state-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('click');
+                setCallState(btn.getAttribute('data-call') || 'active');
+            });
+        });
+
+        const interferenceSlider = document.getElementById('interference-slider');
+        interferenceSlider.addEventListener('input', (e) => {
+            const val = Number(e.target.value) || 0;
+            interferenceLevel = val / 100;
+            document.getElementById('interference-val').textContent = `${val}%`;
+        });
+
         // 鏡頭視角按鈕事件
         document.querySelectorAll('.cam-preset-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -733,6 +975,16 @@
             }
         });
 
+        // 房間線索標記顯示開關
+        let showRoomClues = true;
+        document.getElementById('room-clues-toggle-btn').addEventListener('click', (e) => {
+            playSound('click');
+            showRoomClues = !showRoomClues;
+            const btn = e.currentTarget;
+            btn.textContent = `🏠 房間線索標記：${showRoomClues ? '開' : '關'}`;
+            renderRoomHotspots();
+        });
+
         // 滑鼠拖曳旋轉與滾輪縮放（停止自動房間環繞以便手動檢視）
         let isDragging3D = false;
         let lastDragPt = { x: 0, y: 0 };
@@ -761,7 +1013,7 @@
         resize3D();
 
         // ==========================================
-        // 7. 5 大偵探關卡資料、破綻掃描與最終判讀
+        // 7. 5 大偵探關卡資料、房間線索、查證工具與最終判讀
         // ==========================================
         const CASES = [
             {
@@ -771,6 +1023,8 @@
                 callerName: '「表弟」視訊通話',
                 phoneNumber: '+886 988-XXX-214',
                 script: '「哥／姐，我現在拿著電話在警局外面，車禍急需 8 萬元和解，等下傳帳號給你！」',
+                callbackHint: '撥打表弟原本的手機號碼，表弟表示自己在家休息根本沒出車禍，也未拿電話急借錢。',
+                passcodeHint: '追問家庭通關密語「紅豆餅」，對方支吾其詞無法回答！',
                 isScam: true,
                 verdictSummary: '這是典型的 AI 深偽視訊與緊急借錢詐騙。來電顯示為境外竄改號碼，視訊中臉部邊緣閃爍且刻意迴避驗證。',
                 advice: '立即掛斷視訊，撥打表弟原本的手機號碼查證，並使用事先約定的「家庭通關密語」確認身分。',
@@ -778,6 +1032,10 @@
                     { id: 'h1-1', label: '眼部與眨眼頻率異常', x: 50, y: 24, desc: '連續數秒未自然眨眼，且眼角邊緣出現輕微像素撕裂。' },
                     { id: 'h1-2', label: '手持手機訊號與號碼異常', x: 67, y: 56, desc: '來電顯示帶有 +886 境外特徵，且通話中藉口訊號差催促掛斷。' },
                     { id: 'h1-3', label: '口型與語音同步延遲', x: 50, y: 34, desc: '說話嘴型開合幅度與語音重音節奏存在輕微不同步。' }
+                ],
+                roomClues: [
+                    { id: 'r1-1', label: '側桌鑑識螢幕訊號', x: 22, y: 52, desc: '房間側邊監控螢幕顯示來電路由經過境外中繼節點。' },
+                    { id: 'r1-2', label: '右側立燈色溫差異', x: 78, y: 42, desc: '房間右側立燈為暖色光，與通話畫面光源環境不符。' }
                 ]
             },
             {
@@ -787,6 +1045,8 @@
                 callerName: '「營運總監」語音／視訊',
                 phoneNumber: '02-XXXX-8890',
                 script: '「我現在拿電話在客戶現場開會，這筆 45 萬尾款你先用公司帳戶轉過去，晚點補簽核！」',
+                callbackHint: '透過公司分機與總監秘書確認，總監今日請假未外出開會。',
+                passcodeHint: '詢問內部專案代號「盾牌二號」，對方無法說出正確代號！',
                 isScam: true,
                 verdictSummary: '假冒主管要求繞過正常簽核流程緊急匯款，是高發的 BEC 商務詐騙手法。',
                 advice: '絕不單憑單一通話或訊息就辦理大額轉帳，務必依公司內控流程透過內部系統與主管當面或分機雙重確認。',
@@ -794,6 +1054,10 @@
                     { id: 'h2-1', label: '背景光影與環境不一致', x: 46, y: 26, desc: '人物臉部光線偏冷藍，但後方房間立燈為暖色光源，缺乏真實環境反射。' },
                     { id: 'h2-2', label: '電話通話催促緊急匯款', x: 66, y: 55, desc: '刻意營造「正在開會、時間緊迫」壓力，阻止你進行正常查證。' },
                     { id: 'h2-3', label: '要求跳過標準審核流程', x: 52, y: 46, desc: '要求先轉帳再補簽核，違反財務風險控管原則。' }
+                ],
+                roomClues: [
+                    { id: 'r2-1', label: '工作桌簽核紀錄', x: 22, y: 52, desc: '側邊工作台無任何緊急尾款簽核單據。' },
+                    { id: 'r2-2', label: '窗外都市時間線索', x: 50, y: 18, desc: '窗外天色與對方宣稱的「國外客戶現場」時差不符。' }
                 ]
             },
             {
@@ -803,6 +1067,8 @@
                 callerName: '「地檢署書記官」來電',
                 phoneNumber: '+886 2-XXXX-1650',
                 script: '「你涉及洗錢防制法案件，現在拿電話配合偵查不公開，把存款提領出來交給專員監管！」',
+                callbackHint: '撥打 165 反詐騙專線查證，確認司法機關絕無「監管帳戶」制度。',
+                passcodeHint: '要求提供正式地檢署傳票案號與官方總機回撥，對方改口要求保密不可查證。',
                 isScam: true,
                 verdictSummary: '檢警與司法機關絕不會要求民眾提領現金交由專員「監管帳戶」，也不會要求保密不准查證。',
                 advice: '聽到「監管帳戶、偵查不公開、傳真/LINE 公文」立刻掛斷，直接撥打 165 反詐騙專線查證。',
@@ -810,6 +1076,10 @@
                     { id: 'h3-1', label: '神情嚴肅製造恐慌壓力', x: 50, y: 25, desc: '刻意配合威嚇語氣施壓，意圖讓受害者失去冷靜判斷力。' },
                     { id: 'h3-2', label: '手持電話要求全程保密', x: 66, y: 56, desc: '要求通話中不得掛斷或告訴親友，屬於典型詐騙控制手法。' },
                     { id: 'h3-3', label: '聲稱需交付現金監管', x: 50, y: 45, desc: '台灣司法機關無「監管帳戶」制度，凡要求交錢皆為詐騙。' }
+                ],
+                roomClues: [
+                    { id: 'r3-1', label: '165 警戒通報面板', x: 22, y: 52, desc: '鑑識面板顯示該號碼已列入假檢警高危通報名單。' },
+                    { id: 'r3-2', label: '房間安全防線提示', x: 78, y: 42, desc: '遇到公權力恐嚇請直接掛斷並聯繫 165。' }
                 ]
             },
             {
@@ -819,6 +1089,8 @@
                 callerName: '「媽媽」日常視訊來電',
                 phoneNumber: '09XX-XXX-520',
                 script: '「我剛走到捷運站了，晚餐想買你愛吃的滷味，順便問你要不要加一碗湯？」',
+                callbackHint: '原門號通話自然流暢，內容為日常晚餐詢問，無金錢轉帳要求。',
+                passcodeHint: '回答家庭通關密語「紅豆餅」，並笑著說晚點順便買飲料回家。',
                 isScam: false,
                 verdictSummary: '這是正常的日常親友通話：光影自然、眨眼與口型同步、無金錢匯款要求，且內容符合日常互動脈絡。',
                 advice: '即使遇到看似正常的通話，仍可保持良好的防詐習慣；一旦涉及金錢或個資，務必多一分查證。',
@@ -826,6 +1098,10 @@
                     { id: 'h4-1', label: '自然眨眼與五官清晰', x: 50, y: 24, desc: '眼部輪廓清晰自然，眨眼節奏正常，無 AI 合成邊緣模糊。' },
                     { id: 'h4-2', label: '正常手持通話報平安', x: 66, y: 56, desc: '通話內容為日常行程與晚餐詢問，無任何轉帳或匯款誘導。' },
                     { id: 'h4-3', label: '語音與唇形自然協調', x: 50, y: 34, desc: '發音與嘴型同步，無延遲或機械式停頓。' }
+                ],
+                roomClues: [
+                    { id: 'r4-1', label: '安全通訊狀態', x: 22, y: 52, desc: '通訊頻率穩定，無境外竄改或異常封包特徵。' },
+                    { id: 'r4-2', label: '環境光影自然', x: 78, y: 42, desc: '房間光影柔和穩定，無高危警報觸發。' }
                 ]
             },
             {
@@ -835,6 +1111,8 @@
                 callerName: '「投資顧問／假冒友人」混合來電',
                 phoneNumber: '+1 800-XXX-9988',
                 script: '「我拿電話在交易所VIP室，這檔代操保證獲利 35%，限時 10 分鐘內匯款入會！」',
+                callbackHint: '查證此「VIP 投資群組」並未經合法金融機構登記，且來電為境外號碼。',
+                passcodeHint: '詢問通關密語時對方立刻轉移話題，催促趕快匯款搶名額！',
                 isScam: true,
                 verdictSummary: '結合境外號碼、限時施壓、高獲利話術與深偽影像的複合式詐騙。',
                 advice: '凡涉及「保證獲利、限時匯款、境外來電」皆屬高危警訊，請立即終止交易並撥打 165 求助。',
@@ -842,17 +1120,183 @@
                     { id: 'h5-1', label: '深偽臉部光影跳動', x: 49, y: 24, desc: '高壓光影下臉頰與鼻翼出現微幅色塊跳動。' },
                     { id: 'h5-2', label: '境外來電與限時施壓', x: 67, y: 55, desc: '利用「限時 10 分鐘」製造急迫感，逼迫倉促匯款。' },
                     { id: 'h5-3', label: '保證獲利代操話術', x: 50, y: 44, desc: '宣稱高報酬保證獲利，符合假投資詐騙核心特徵。' }
+                ],
+                roomClues: [
+                    { id: 'r5-1', label: '高危詐騙話術雷達', x: 22, y: 52, desc: '偵測到「保證獲利、限時匯款」高風險投資關鍵字。' },
+                    { id: 'r5-2', label: '境外來電警示燈', x: 78, y: 42, desc: '來電顯示為境外號碼，請勿輕信投資邀約。' }
+                ]
+            },
+            {
+                id: 6,
+                title: '第 6 關：假冒銀行／解除分期付款',
+                tag: 'ATM 轉帳陷阱',
+                callerName: '「銀行風控專員」來電',
+                phoneNumber: '+886 2-XXXX-1688',
+                script: '「您昨晚的網購被誤設為連續 12 期扣款，現在拿電話到 ATM 操作就能取消，不會扣款！」',
+                callbackHint: '致電銀行卡片背面官方客服專線，確認帳戶並無分期扣款設定，銀行也絕不會引導操作 ATM。',
+                passcodeHint: '要求提供行員編號與官方總機回撥查證，對方立刻改口催促前往 ATM。',
+                isScam: true,
+                verdictSummary: '假冒客服與銀行要求前往 ATM 操作「解除分期付款」是經典詐騙話術；ATM 僅能轉帳或提款，無法取消分期。',
+                advice: '看到「+886」來電或聽到「解除分期付款、操作 ATM」請立即掛斷，並自行撥打 165 或銀行官方客服查證。',
+                hotspots: [
+                    { id: 'h6-1', label: '來電顯示帶有境外特徵', x: 50, y: 24, desc: '來電號碼出現 +886 境外竄改特徵，與在地銀行總機不符。' },
+                    { id: 'h6-2', label: '手持電話催促操作 ATM', x: 67, y: 55, desc: '誘導前往 ATM 進行轉帳操作，實為將資金轉出至人頭帳戶。' },
+                    { id: 'h6-3', label: '假冒取消分期扣款話術', x: 50, y: 44, desc: '利用「誤設分期」製造恐慌，企圖繞過防詐警覺。' }
+                ],
+                roomClues: [
+                    { id: 'r6-1', label: 'ATM 風險警示雷達', x: 22, y: 52, desc: '鑑識系統標記：ATM 無法解除任何分期付款設定。' },
+                    { id: 'r6-2', label: '官方客服查證提示', x: 78, y: 42, desc: '請依卡片背面官方電話或 165 專線獨立查證。' }
+                ]
+            },
+            {
+                id: 7,
+                title: '第 7 關：AI 網紅／假交友誘導投資',
+                tag: '情感與高利陷阱',
+                callerName: '「海外投資顧問／網友」視訊',
+                phoneNumber: '+65 8XXX-4410',
+                script: '「我們聊這麼久了，我拿電話在私人會所，這個外匯平台穩賺不賠，快跟上這波！」',
+                callbackHint: '查詢該投資平台未經金融主管機關核准，且對方從未見面卻不斷要求投入資金。',
+                passcodeHint: '詢問雙方約定的「紅豆餅」通關密語與見面細節時，對方刻意含糊帶過並催促入金。',
+                isScam: true,
+                verdictSummary: '結合假交友情感操控與「穩賺不賠」投資話術的複合式詐騙，常見於跨國來電與社群私訊。',
+                advice: '凡網路交友或社群認識的對象提及「投資、外匯、虛擬幣、代操、穩賺不賠」，請高度警戒並撥打 165 求助。',
+                hotspots: [
+                    { id: 'h7-1', label: '視訊光影與背景不自然', x: 49, y: 24, desc: '臉部邊緣在轉動時出現輕微模糊與色偏，背景光影缺乏層次。' },
+                    { id: 'h7-2', label: '境外門號與情感施壓', x: 67, y: 55, desc: '以「聊這麼久、信任我」進行情感綁架，催促盡快入金。' },
+                    { id: 'h7-3', label: '宣稱穩賺不賠投資話術', x: 50, y: 44, desc: '高報酬零風險說法違背投資常識，屬高危詐騙警訊。' }
+                ],
+                roomClues: [
+                    { id: 'r7-1', label: '跨境詐騙話術比對', x: 22, y: 52, desc: '偵測到「穩賺不賠、保證獲利」高風險投資關鍵字。' },
+                    { id: 'r7-2', label: '防詐冷靜提示', x: 78, y: 42, desc: '未曾謀面卻催促匯款或投資，請立即停止資金往來。' }
+                ]
+            },
+            {
+                id: 8,
+                title: '第 8 關：豪華防詐特攻最終決戰',
+                tag: '終極實戰判讀',
+                callerName: '「防詐特攻終極測試」來電',
+                phoneNumber: '02-XXXX-1658',
+                script: '「我是你哥，我剛到家了，晚點一起吃晚餐，順便提醒你收到可疑連結別亂點，有事打 165！」',
+                callbackHint: '原門號通話自然流暢，內容為日常報平安與防詐提醒，無任何匯款或個資要求。',
+                passcodeHint: '準確說出家庭通關密語「紅豆餅」，並補充今晚晚餐想吃的菜色。',
+                isScam: false,
+                verdictSummary: '這是安全的日常親友報平安通話：無金錢訴求、無緊迫施壓、通關密語吻合，且傳遞正確防詐觀念。',
+                advice: '在終極關卡中保持冷靜、善用查證工具與破綻掃描，才能做到「不輕信、不盲從、勤查證」。',
+                hotspots: [
+                    { id: 'h8-1', label: '五官與眨眼節奏自然', x: 50, y: 24, desc: '臉部輪廓清晰自然，眨眼與表情變化流暢無破綻。' },
+                    { id: 'h8-2', label: '正常通話且無匯款要求', x: 66, y: 56, desc: '通話內容為日常問候與防詐提醒，無任何轉帳或匯款誘導。' },
+                    { id: 'h8-3', label: '語音與嘴型同步自然', x: 50, y: 34, desc: '發音與唇形自然同步，無延遲或突兀跳動。' }
+                ],
+                roomClues: [
+                    { id: 'r8-1', label: '指揮中心安全認證', x: 22, y: 52, desc: '通訊頻率穩定，通關密語與日常脈絡一致。' },
+                    { id: 'r8-2', label: '豪華防線巡航狀態', x: 78, y: 42, desc: '全景房間光影平穩，完成終極判讀即可榮耀通關。' }
                 ]
             }
         ];
 
+        // 擴充第 9～35 關（共 35 個多樣化防詐偵探實戰關卡）
+        const EXTRA_CASE_TEMPLATES = [
+            { title: '假冒水電催繳停水', tag: '民生帳單陷阱', caller: '「自來水客服」來電', phone: '+886 2-XXXX-1910', script: '「您本期水費逾期將於兩小時內停水，請立刻點擊簡訊短網址補繳！」', isScam: true, advice: '水電費逾期不會用 +886 境外號碼與短網址催繳，請透過官方帳單或 App 查證。' },
+            { title: '假交通罰單釣魚連結', tag: '監理釣魚簡訊', caller: '「監理站專員」來電', phone: '+852 6XXX-2201', script: '「您有一筆未繳交通罰單，請拿手機點開 .top 網址輸入信用卡結清。」', isScam: true, advice: '政府官方網域必為「.gov.tw」，絕不會要求點擊 .top 等不明網址輸入卡號。' },
+            { title: '假超商包裹異常退款', tag: '網購退款陷阱', caller: '「超商客服」來電', phone: '+886 912-XXX-778', script: '「您的包裹條碼刷錯重複扣款，請配合銀行專員用網銀轉帳退回。」', isScam: true, advice: '超商與網購平台絕不會要求透過 ATM 或網銀「轉帳退款」。' },
+            { title: '假求職居家代工匯款', tag: '求職詐騙', caller: '「人資經理」視訊', phone: '+886 970-XXX-332', script: '「居家打字日領 3000 元，請先寄出提款卡並繳交 5000 元保證金！」', isScam: true, advice: '求職要求寄出金融卡、密碼或先繳保證金，都是高風險詐騙與人頭帳戶陷阱。' },
+            { title: 'AI 合成明星直播送禮', tag: '深偽直播詐騙', caller: '「知名藝人」直播連線', phone: '+1 888-XXX-4512', script: '「限時粉絲回饋！現在匯款運費就能抽最新手機，快掃螢幕 QR Code！」', isScam: true, advice: '注意直播人物眨眼、口型與邊緣閃爍，切勿輕信限時匯款抽獎廣告。' },
+            { title: '假租屋搶先付訂金', tag: '租屋陷阱', caller: '「屋主」電話聯絡', phone: '09XX-XXX-814', script: '「這間套房很搶手，你沒先匯三萬元訂金我就不留給你，也暫時不能看房！」', isScam: true, advice: '堅持「未看屋、未核對權狀前絕不先匯款付訂」。' },
+            { title: '朋友正常相約吃晚餐', tag: '真實日常通話', caller: '「大學好友」視訊', phone: '09XX-XXX-612', script: '「下班要不要去吃拉麵？我剛到店門口在排隊，你大概幾點到？」', isScam: false, advice: '無金錢匯款與異常催促，內容符合日常互動脈絡，屬安全通話。' },
+            { title: '假健保卡遭盜用恐嚇', tag: '公權力恐嚇', caller: '「健保署稽查員」來電', phone: '+886 2-XXXX-9921', script: '「您的健保卡在高雄被異常申請補助，現在幫您轉接警察局製作電話筆錄！」', isScam: true, advice: '健保署不會在電話中幫你轉接警察做筆錄，聽到「轉接檢警」立刻掛斷。' },
+            { title: '假 NFT 虛擬幣空投', tag: '加密貨幣陷阱', caller: '「幣圈分析師」視訊', phone: '+65 9XXX-8820', script: '「這是內部限時空投，授權你的錢包並轉入 USDT 就能翻倍領回！」', isScam: true, advice: '切勿隨意授權不明網站連結你的加密錢包，以免資產遭瞬間轉空。' },
+            { title: '假二手平台買家認證', tag: '賣場假認證', caller: '「買家／假客服」來電', phone: '+886 988-XXX-509', script: '「我下標了但系統說你沒開通金流保障，快點掃碼聯繫假客服輸入帳號！」', isScam: true, advice: '二手交易請留在官方平台內溝通，勿點擊買家傳來的「假客服／假銀行」連結。' },
+            { title: '假慈善愛心募款來電', tag: '愛心詐騙', caller: '「慈善基金會」來電', phone: '+886 2-XXXX-4110', script: '「您的定期捐款誤設成單筆扣款 12 萬元，請立刻到 ATM 操作解除設定！」', isScam: true, advice: '愛心捐款單位不會要求民眾前往 ATM 解除扣款設定。' },
+            { title: '同事正常討論簡報進度', tag: '真實日常通話', caller: '「部門同事」語音', phone: '分機 3021', script: '「明天的專案簡報我把數據圖表更新到雲端了，你有空再幫我瞄一下喔。」', isScam: false, advice: '內部正常公務溝通，無任何異常轉帳或個資索取。' },
+            { title: '假冒電信商免費升級', tag: '門號個資陷阱', caller: '「電信專員」來電', phone: '+886 905-XXX-663', script: '「恭喜抽中免費升級 5G 方案，請唸出剛剛收到的 6 位數 OTP 驗證碼！」', isScam: true, advice: 'OTP 一次性驗證碼如同密碼，絕對不可唸給或傳給任何人。' },
+            { title: '假代辦低利信貸收手續費', tag: '貸款詐騙', caller: '「融資專員」來電', phone: '09XX-XXX-147', script: '「免聯徵當天撥款！但請先匯入兩萬元包裝財力證明與開辦費。」', isScam: true, advice: '合法銀行貸款絕不會要求事前匯款「包裝財力」或先付開辦費。' },
+            { title: '假外送平台儲值優惠', tag: '點數優惠陷阱', caller: '「平台行銷」來電', phone: '+886 2-XXXX-3381', script: '「限時儲值 5000 送 5000，請直接轉帳到我們財務的個人戶頭。」', isScam: true, advice: '官方優惠不會要求轉帳至個人帳戶，請一律以官方 App 內公告為準。' },
+            { title: '假親友出國行李卡關', tag: '情感與借錢', caller: '「表妹」視訊通話', phone: '+44 7XXX-9910', script: '「我在機場海關被攔下來了，急需 4 萬元繳罰金，快幫我轉到這組帳號！」', isScam: true, advice: '先掛斷並透過原本的電話或聯絡群組向其他家人雙重查證。' },
+            { title: '家人正常討論週末旅遊', tag: '真實日常通話', caller: '「爸爸」視訊來電', phone: '09XX-XXX-308', script: '「週末天氣不錯，我們要不要早點開車去海邊走走？順便帶點水果。」', isScam: false, advice: '光影、口型自然且無金錢往來要求，屬於安全日常通話。' },
+            { title: '假冒券商抽中未上市飆股', tag: '假投資抽籤', caller: '「證券助理」來電', phone: '+886 966-XXX-412', script: '「恭喜你抽中 10 張未上市新股，下午三點前把 80 萬匯到指定戶頭！」', isScam: true, advice: '股票抽籤扣款皆透過個人正式交割帳戶，絕不會要求匯入陌生戶頭。' },
+            { title: '假飯店訂房重複扣款', tag: '旅遊詐騙', caller: '「飯店訂房組」來電', phone: '+886 3-XXXX-5501', script: '「系統誤將您一晚的住宿重複訂成 12 晚，請提供信用卡背面安全碼取消。」', isScam: true, advice: '切勿在電話中提供信用卡號與背面三碼安全碼。' },
+            { title: 'AI 變聲假冒老師收班費', tag: '校園詐騙', caller: '「班導師」語音來電', phone: '+886 955-XXX-289', script: '「家長您好，本週校外教學急需代墊費用，請先轉帳到這個帳號。」', isScam: true, advice: '遇到急收費用請向學校總機或官方聯絡簿確認。' },
+            { title: '假中獎通知要求繳稅金', tag: '中獎陷阱', caller: '「活動小組」來電', phone: '+886 2-XXXX-7764', script: '「您抽中頭獎汽車一台，請先匯款 10% 機會中獎稅金才能領車！」', isScam: true, advice: '從未參加過的抽獎卻通知中獎並要求先匯稅金，必為詐騙。' },
+            { title: '假冒房仲要求線上刷卡', tag: '房產詐騙', caller: '「房仲專員」視訊', phone: '+886 918-XXX-904', script: '「屋主急售降價兩百萬，現在拿手機刷卡付斡旋金就馬上幫你保留！」', isScam: true, advice: '大額不動產交易應透過合法履約保證專戶，勿倉促線上刷卡。' },
+            { title: '假物流通知地址填錯', tag: '包裹釣魚', caller: '「黑貓／宅配客服」來電', phone: '+886 903-XXX-118', script: '「您的包裹地址不完整，請點開簡訊連結補填並支付 35 元重送費。」', isScam: true, advice: '物流重送不會透過不明連結要求輸入信用卡資訊。' },
+            { title: '鄰居正常提醒收包裹', tag: '真實日常通話', caller: '「樓下鄰居」語音', phone: '09XX-XXX-405', script: '「管理室說你有一個冷藏包裹到了，怕退冰我順口打電話提醒你一下喔。」', isScam: false, advice: '善意日常提醒，無任何匯款或連結要求。' },
+            { title: '假冒國稅局退稅通知', tag: '退稅詐騙', caller: '「國稅局人員」來電', phone: '+886 2-XXXX-8201', script: '「您有一筆退稅款項尚未入帳，請攜帶金融卡前往 ATM 輸入代碼領取。」', isScam: true, advice: '國稅局不會打電話要求民眾操作 ATM 領取退稅。' },
+            { title: '假遊戲點數高價收購', tag: '虛擬寶物詐騙', caller: '「遊戲買家」語音', phone: '+886 933-XXX-741', script: '「我高價收你的遊戲帳號，但我們先去一個不知名平台交保證金再交易。」', isScam: true, advice: '拒絕前往不明第三方平台交易與預繳保證金。' },
+            { title: '終極 35 關：全維度防詐榮耀戰', tag: '終極榮耀挑戰', caller: '「反詐防線總指揮」連線', phone: '165-SHIELD-35', script: '「恭喜你抵達第 35 關！請保持冷靜，記得『一聽、二掛、三查證』守護身邊每一位親友！」', isScam: false, advice: '完成 35 關演練！請繼續挑戰後續 36～65 關進階情境。' },
+            // 第 36～65 關擴充情境
+            { title: '假演唱會門票私下讓票', tag: '票券詐騙', caller: '「搶票賣家」語音', phone: '09XX-XXX-882', script: '「我多兩張搖滾區門票，你先匯款到我帳號，我晚點再傳取票序號給你！」', isScam: true, advice: '購買熱門票券請使用官方平台或合法轉讓機制，勿私下先行匯款。' },
+            { title: '假寵物領養收取空運費', tag: '愛心領養陷阱', caller: '「海外飼主」視訊', phone: '+60 1X-XXX-541', script: '「我要免費送你純種名犬，但請先匯 8000 元給貨運公司當檢疫與籠子費。」', isScam: true, advice: '網路免費領養名犬貓卻要求先匯運費或檢疫費，屬於常見詐騙。' },
+            { title: '假醫療保健品電銷話術', tag: '保健品詐騙', caller: '「健康顧問」來電', phone: '+886 2-XXXX-6671', script: '「您的健檢報告異常，這款神藥限量保留，現在下單免運再送兩盒！」', isScam: true, advice: '健康問題應諮詢合格醫師，切勿輕信來路不明的電銷誇大療效產品。' },
+            { title: '假法拍屋低價搶標', tag: '不動產詐騙', caller: '「法拍代標」來電', phone: '09XX-XXX-319', script: '「這間法拍屋只要市價一半，先匯五十萬保證金就能幫你內部保留！」', isScam: true, advice: '法拍屋必須透過法院公告與正式投標程序，絕無所謂內部保留。' },
+            { title: '家人正常詢問收信件', tag: '真實日常通話', caller: '「姊姊」語音來電', phone: '09XX-XXX-775', script: '「我網購的衣服應該明天寄到家裡，如果你先回家再幫我放房間喔。」', isScam: false, advice: '正常日常家庭溝通，無任何金錢或敏感個資要求。' },
+            { title: '假冒社群平台藍勾勾認證', tag: '帳號釣魚', caller: '「社群客服」來電', phone: '+1 855-XXX-9901', script: '「您的帳號符合藍勾勾認證，請點選連結輸入帳密與雙重驗證碼領取！」', isScam: true, advice: '官方平台不會透過不明來電或外部連結索取密碼與雙重驗證碼。' },
+            { title: '假企業採購大額訂單', tag: '商務詐騙', caller: '「學校總務主任」來電', phone: '+886 988-XXX-441', script: '「我們要緊急訂購 50 箱物資，但指定廠商聯絡不上，麻煩你先幫忙墊款！」', isScam: true, advice: '接到陌生大額採購並要求「代墊款項」給指定第三方，必為詐騙。' },
+            { title: '假 AI 客服語音通知帳戶鎖定', tag: '語音機器人釣魚', caller: '「銀行 AI 語音」來電', phone: '+886 2-XXXX-1102', script: '「偵測到您的帳戶異常，請按 9 轉接專員並提供網銀密碼以解除鎖定。」', isScam: true, advice: '直接掛斷並自行撥打銀行卡片背面官方客服專線查詢。' },
+            { title: '假高薪海外客服徵才', tag: '海外求職陷阱', caller: '「獵頭顧問」視訊', phone: '+66 8X-XXX-1204', script: '「免經驗月薪十萬包吃包住，機票我幫你出，只要這週飛過去報到就行！」', isScam: true, advice: '遠高於行情且條件過於優渥的海外職缺，務必謹慎查證以免誤入陷阱。' },
+            { title: '假政府普發補助簡訊', tag: '補助釣魚', caller: '「補助申辦中心」來電', phone: '+886 912-XXX-902', script: '「您有一筆萬元補助尚未領取，請點擊連結輸入身分證與銀行卡號入帳。」', isScam: true, advice: '政府補助資訊請一律以官方「.gov.tw」網站公告為準。' },
+            { title: '朋友正常借傘與問天氣', tag: '真實日常通話', caller: '「同事小華」語音', phone: '分機 2108', script: '「外面突然下大雨，你座位上有多的摺疊傘可以借我一下嗎？」', isScam: false, advice: '日常辦公室互動，無金錢或個資風險。' },
+            { title: '假冒電商 VIP 升等年費', tag: '扣款恐嚇', caller: '「電商專員」來電', phone: '+886 2-XXXX-5321', script: '「您被誤開通 VIP 會員，今晚將扣款一萬元年費，請照指示操作取消！」', isScam: true, advice: '聽到「誤開通 VIP、取消年費扣款」請直接掛斷並向官方客服確認。' },
+            { title: '假旅遊票券團購匯款', tag: '旅遊優惠陷阱', caller: '「團購主」語音', phone: '09XX-XXX-643', script: '「五星飯店住宿券買一送一，只收個人帳戶匯款，今天沒匯就沒名額了！」', isScam: true, advice: '購買票券請選擇具履約保證的合法旅行社或平台。' },
+            { title: '假冒保險員通知保單失效', tag: '保單詐騙', caller: '「理賠專員」來電', phone: '+886 970-XXX-885', script: '「您的保單保費扣款失敗，請先轉帳到這個臨時帳戶維持保障！」', isScam: true, advice: '保費繳納皆須透過保險公司官方帳戶或授權扣款，勿匯入個人戶頭。' },
+            { title: '假冒電信業者催繳停話', tag: '門號催繳陷阱', caller: '「電信帳務部」來電', phone: '+886 905-XXX-419', script: '「您積欠上期通話費，一小時後將全面停話，請按 0 轉接專人繳費！」', isScam: true, advice: '可開啟官方電信 App 查詢帳單，勿輕信語音催繳。' },
+            { title: '家人正常提醒買牛奶', tag: '真實日常通話', caller: '「媽媽」語音來電', phone: '09XX-XXX-520', script: '「家裡牛奶快喝完了，你下班路過超市順便幫我帶一瓶無糖的回來喔。」', isScam: false, advice: '正常日常提醒，無任何詐騙特徵。' },
+            { title: '假冒律師要求和解匯款', tag: '法律威嚇詐騙', caller: '「陳律師」來電', phone: '+886 2-XXXX-7412', script: '「你之前在網路留言被告妨害名譽，先匯十萬和解金就幫你撤告！」', isScam: true, advice: '接到法律威嚇電話請先保持冷靜，可透過正式書面通知或 165 查證。' },
+            { title: '假冒虛擬貨幣交易所客服', tag: '錢包釣魚', caller: '「交易所風控」來電', phone: '+65 8XXX-9023', script: '「你的帳號出現異常提幣，請把助記詞唸給我們工程師協助凍結！」', isScam: true, advice: '錢包助記詞等同所有資產的最高權限，絕對不可告訴任何人。' },
+            { title: '假冒親友借用網銀人頭帳戶', tag: '洗錢人頭陷阱', caller: '「遠房表哥」語音', phone: '+886 988-XXX-307', script: '「我最近帳戶額度滿了，借你的戶頭收兩筆貨款，事成給你一成手續費！」', isScam: true, advice: '出借或提供銀行帳戶供他人收款，極可能沦為詐騙洗錢共犯。' },
+            { title: '假冒信用卡盜刷緊急止付', tag: '卡號釣魚', caller: '「銀行盜刷組」來電', phone: '+886 2-XXXX-9981', script: '「您剛剛在國外刷卡五萬元，請馬上報出卡號與簡訊驗證碼幫您取消！」', isScam: true, advice: '銀行不會要求你在電話中報出簡訊 OTP 驗證碼。' },
+            { title: '朋友正常分享貓咪照片', tag: '真實日常通話', caller: '「高中好友」視訊', phone: '09XX-XXX-991', script: '「你看我剛帶我家貓咪去剪毛，是不是超可愛？改天來我家玩啊！」', isScam: false, advice: '輕鬆日常視訊互動，無任何金錢或異常行為。' },
+            { title: '假冒房東通知更換繳租帳戶', tag: '租屋匯款陷阱', caller: '「房東太太」語音', phone: '+886 911-XXX-652', script: '「我舊帳戶在整理，這個月房租麻煩直接轉到我姪子的新帳戶喔！」', isScam: true, advice: '遇到通知變更匯款帳戶，務必透過原本聯絡方式當面或電話雙重確認。' },
+            { title: '假冒知名外送員索取賠償', tag: '小額索賠陷阱', caller: '「外送員」來電', phone: '+886 933-XXX-218', script: '「剛剛餐點灑出來了，系統扣我錢，麻煩你點這個連結幫我補貼一下！」', isScam: true, advice: '外送異常與賠償請一律透過官方 App 客服系統處理。' },
+            { title: '假冒高價收購二手名牌包', tag: '假買家詐騙', caller: '「精品買家」視訊', phone: '+852 5XXX-3319', script: '「你的包包我很喜歡，但我用的是跨境匯款，麻煩你先點這連結驗證收款帳戶。」', isScam: true, advice: '切勿點擊陌生買家傳來的假銀行或假金流認證連結。' },
+            { title: '假冒公益團體推銷義賣品', tag: '愛心義賣陷阱', caller: '「義工小姐」來電', phone: '+886 2-XXXX-3829', script: '「現在捐款兩千元就送紀念品，請提供信用卡號與背面安全碼直接扣款！」', isScam: true, advice: '捐款前請先上衛福部公益勸募管理系統查詢合法字號。' },
+            { title: '同事正常確認會議室位置', tag: '真實日常通話', caller: '「企劃組長」語音', phone: '分機 4012', script: '「下午兩點的週會改到 B 棟三樓會議室喔，記得帶筆電下來。」', isScam: false, advice: '正常內部公務通知，無任何異常風險。' },
+            { title: '假冒 AI 投資機器人穩賺代操', tag: 'AI 投資詐騙', caller: '「量化交易顧問」視訊', phone: '+1 800-XXX-5541', script: '「這是最新 AI 自動套利機器人，每天穩定賺 3%，快把資金轉進來！」', isScam: true, advice: '假借 AI 科技包裝的高利穩賺計畫，仍是典型的假投資詐騙。' },
+            { title: '假冒網購抽獎獲得免費手機', tag: '中獎釣魚', caller: '「購物網客服」來電', phone: '+886 966-XXX-772', script: '「您是本月幸運會員免費獲贈手機，只需先匯款 1500 元物流保險費！」', isScam: true, advice: '標榜免費贈送卻要求先匯款付保險費或稅金，必為詐騙。' },
+            { title: '假冒親友請求幫忙投票競賽', tag: '帳號盜用陷阱', caller: '「社區鄰居」語音', phone: '+886 955-XXX-801', script: '「我女兒參加才藝比賽差幾票，快點這個連結登入 LINE 幫她投一票！」', isScam: true, advice: '點選不明「投票連結」並輸入 LINE 帳號密碼，極易導致帳號被盜用。' },
+            { title: '終極 65 關：反詐傳奇大師榮耀戰', tag: '終極傳奇挑戰', caller: '「反詐防線總指揮」連線', phone: '165-LEGEND-65', script: '「恭喜你抵達第 65 關！你已完成全部實戰防詐演練，記得『一聽、二掛、三查證』，成為守護自己與家人的防詐大師！」', isScam: false, advice: '恭喜通關全部 65 個防詐偵探關卡！請將這份防詐意識分享給身邊親友。' }
+        ];
+
+        EXTRA_CASE_TEMPLATES.forEach((tpl, i) => {
+            const caseId = 9 + i;
+            CASES.push({
+                id: caseId,
+                title: `第 ${caseId} 關：${tpl.title}`,
+                tag: tpl.tag,
+                callerName: tpl.caller,
+                phoneNumber: tpl.phone,
+                script: tpl.script,
+                callbackHint: tpl.isScam
+                    ? `透過官方總機或原門號回撥查證後，確認此為「${tpl.title}」高風險詐騙來電。`
+                    : `透過原門號確認無誤，屬於正常日常溝通，無任何金錢轉帳誘導。`,
+                passcodeHint: tpl.isScam
+                    ? `追問通關密語後，對方迴避驗證並持續催促轉帳或提供個資。`
+                    : `對方能正確回應日常細節與通關密語，身分核對一致。`,
+                isScam: tpl.isScam,
+                verdictSummary: tpl.isScam
+                    ? `本關「${tpl.title}」屬典型詐騙情境，請務必提高警覺並切斷資金或個資外流管道。`
+                    : `本關「${tpl.title}」屬安全日常通話，無異常壓力與金錢索求。`,
+                advice: tpl.advice,
+                hotspots: [
+                    { id: `h${caseId}-1`, label: tpl.isScam ? '臉部與光影細微異常' : '五官與表情自然流暢', x: 50, y: 24, desc: tpl.isScam ? '人物邊緣與環境光影存在輕微不協調特徵。' : '臉部輪廓清晰自然，眨眼節奏正常。' },
+                    { id: `h${caseId}-2`, label: tpl.isScam ? '來電號碼與話術異常' : '通話脈絡自然安全', x: 67, y: 55, desc: tpl.isScam ? `偵測到 ${tpl.phone} 與「${tpl.tag}」高風險特徵。` : '通話內容為日常互動，無匯款要求。' },
+                    { id: `h${caseId}-3`, label: tpl.isScam ? '口型與催促語氣破綻' : '口型與語音同步正常', x: 50, y: 35, desc: tpl.isScam ? '語氣刻意製造緊迫感，且口型微幅不同步。' : '發音與唇形自然同步，無延遲跳動。' }
+                ],
+                roomClues: [
+                    { id: `r${caseId}-1`, label: '鑑識工作台訊號紀錄', x: 22, y: 52, desc: tpl.isScam ? '房間監控螢幕顯示來電含可疑風險標籤。' : '通訊封包穩定，無異常境外中繼特徵。' },
+                    { id: `r${caseId}-2`, label: '房間安全防線警示', x: 78, y: 42, desc: tpl.isScam ? '建議立刻掛斷並撥打 165 反詐騙專線查證。' : '環境光影柔和穩定，無高危警報觸發。' }
+                ]
+            });
+        });
+
         let currentCaseIdx = 0;
         let scannedHotspotIds = new Set();
+        let scannedRoomClueIds = new Set();
         let caseScore = 0;
         let badgesCount = 0;
         let challengeTimer = null;
         let challengeSeconds = 45;
         let totalSolvedCases = 0;
+        let solvedCaseIds = new Set();
 
         // 載入本機進度
         function loadSavedProgress() {
@@ -863,6 +1307,9 @@
                 caseScore = Number(data.score) || 0;
                 badgesCount = Number(data.badges) || 0;
                 totalSolvedCases = Number(data.solved) || 0;
+                if (Array.isArray(data.solvedIds)) {
+                    solvedCaseIds = new Set(data.solvedIds);
+                }
             } catch (e) {}
             updateTopStats();
         }
@@ -872,7 +1319,8 @@
                 localStorage.setItem('shieldtw_3d_detective_v1', JSON.stringify({
                     score: caseScore,
                     badges: badgesCount,
-                    solved: totalSolvedCases
+                    solved: totalSolvedCases,
+                    solvedIds: Array.from(solvedCaseIds)
                 }));
             } catch (e) {}
             updateTopStats();
@@ -890,21 +1338,38 @@
 
         function renderCaseTabs() {
             const tabsEl = document.getElementById('case-tabs');
+            const totalEl = document.getElementById('total-cases-count');
+            const summaryEl = document.getElementById('solved-cases-summary');
+            if (totalEl) totalEl.textContent = CASES.length;
+            if (summaryEl) summaryEl.textContent = `已通關：${solvedCaseIds.size} / ${CASES.length}`;
             tabsEl.innerHTML = '';
             CASES.forEach((c, idx) => {
                 const active = idx === currentCaseIdx;
+                const cleared = solvedCaseIds.has(c.id);
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = active
-                    ? 'px-3.5 py-2 rounded-xl bg-cyberCyan text-stageDark font-black text-xs transition-all'
-                    : 'px-3.5 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold text-xs transition-all';
-                btn.textContent = `關卡 ${c.id}`;
+                    ? 'px-2.5 py-1.5 rounded-lg bg-cyberCyan text-stageDark font-black text-[11px] transition-all'
+                    : 'px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold text-[11px] transition-all';
+                btn.textContent = `${c.id}${cleared ? ' ✓' : ''}`;
+                btn.title = c.title;
                 btn.addEventListener('click', () => {
                     playSound('click');
                     selectCase(idx);
                 });
                 tabsEl.appendChild(btn);
             });
+        }
+
+        function appendForensicNote(titleText, descText, badgeLabel, colorClass = 'text-safeGreen') {
+            const notesEl = document.getElementById('forensic-notes');
+            if (scannedHotspotIds.size + scannedRoomClueIds.size === 1) {
+                notesEl.innerHTML = '';
+            }
+            const card = document.createElement('div');
+            card.className = 'p-3 rounded-xl bg-slate-900/90 border border-white/15 text-xs';
+            card.innerHTML = `<div class="font-bold ${colorClass} mb-0.5">${titleText}（${badgeLabel}）</div><div class="text-slate-300">${descText}</div>`;
+            notesEl.appendChild(card);
         }
 
         function renderHotspots() {
@@ -931,13 +1396,40 @@
                     playSound('scan');
                     saveProgress();
                     renderHotspots();
-                    const notesEl = document.getElementById('forensic-notes');
-                    if (scannedHotspotIds.size === 1) notesEl.innerHTML = '';
-                    const card = document.createElement('div');
-                    card.className = 'p-3 rounded-xl bg-slate-900/90 border border-safeGreen/40 text-xs';
-                    card.innerHTML = `<div class="font-bold text-safeGreen mb-0.5">🔍 ${hs.label}（+50分）</div><div class="text-slate-300">${hs.desc}</div>`;
-                    notesEl.appendChild(card);
+                    appendForensicNote(`🔍 ${hs.label}`, hs.desc, '+50分', 'text-safeGreen');
                     document.getElementById('scan-progress-text').textContent = `破綻掃描進度：${scannedHotspotIds.size} / ${c.hotspots.length}`;
+                });
+                layer.appendChild(pin);
+            });
+        }
+
+        function renderRoomHotspots() {
+            const layer = document.getElementById('room-hotspot-layer');
+            const c = CASES[currentCaseIdx];
+            layer.innerHTML = '';
+            if (!showRoomClues || !c.roomClues) return;
+
+            c.roomClues.forEach((rc, idx) => {
+                const found = scannedRoomClueIds.has(rc.id);
+                const pin = document.createElement('button');
+                pin.type = 'button';
+                pin.style.left = `${rc.x}%`;
+                pin.style.top = `${rc.y}%`;
+                pin.className = `room-hotspot-pin pointer-events-auto -translate-x-1/2 -translate-y-1/2 px-2 h-6 rounded-full border font-mono text-[10px] font-black flex items-center justify-center transition-all ${
+                    found
+                        ? 'bg-cyberCyan/30 border-cyberCyan text-cyberCyan'
+                        : 'bg-slate-950/85 border-cyberCyan/70 text-cyberCyan hover:scale-105'
+                }`;
+                pin.textContent = found ? `R${idx + 1}✓` : `R${idx + 1}`;
+                pin.title = rc.label;
+                pin.addEventListener('click', () => {
+                    if (scannedRoomClueIds.has(rc.id)) return;
+                    scannedRoomClueIds.add(rc.id);
+                    caseScore += 30;
+                    playSound('scan');
+                    saveProgress();
+                    renderRoomHotspots();
+                    appendForensicNote(`🏠 房間線索：${rc.label}`, rc.desc, '+30分', 'text-cyberCyan');
                 });
                 layer.appendChild(pin);
             });
@@ -946,17 +1438,21 @@
         function selectCase(idx) {
             currentCaseIdx = idx;
             scannedHotspotIds.clear();
+            scannedRoomClueIds.clear();
             const c = CASES[currentCaseIdx];
             renderCaseTabs();
             renderHotspots();
+            renderRoomHotspots();
 
             document.getElementById('case-title').textContent = c.title;
             document.getElementById('case-tag').textContent = c.tag;
             document.getElementById('case-caller').textContent = c.callerName;
             document.getElementById('case-phone').textContent = `來電：${c.phoneNumber}`;
             document.getElementById('case-script').textContent = c.script;
+            document.getElementById('verify-status-tag').textContent = '未執行查證';
+            document.getElementById('verify-output-text').textContent = '可點擊上方按鈕模擬原門號回撥或家庭通關密語查證。';
             document.getElementById('scan-progress-text').textContent = `破綻掃描進度：0 / ${c.hotspots.length}`;
-            document.getElementById('forensic-notes').innerHTML = '<div class="text-xs text-slate-400">點擊畫面上的破綻熱區標記（1、2、3），蒐集鑑識線索並獲得加分。</div>';
+            document.getElementById('forensic-notes').innerHTML = '<div class="text-xs text-slate-400">點擊破綻熱區（1、2、3）或房間線索（R1、R2），蒐集鑑識線索並獲得加分。</div>';
             document.getElementById('verdict-result-box').classList.add('hidden');
             document.getElementById('btn-verdict-scam').disabled = false;
             document.getElementById('btn-verdict-safe').disabled = false;
@@ -985,6 +1481,53 @@
             }
         }
 
+        // 語音朗讀與查證工具按鈕事件
+        document.getElementById('speak-script-btn').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            speakText(`${c.callerName}說：${c.script}`);
+        });
+
+        document.getElementById('btn-check-callback').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            playSound('scan');
+            document.getElementById('verify-status-tag').textContent = '已完成回撥查證';
+            document.getElementById('verify-output-text').textContent = `📞 回撥結果：${c.callbackHint}`;
+        });
+
+        document.getElementById('btn-check-passcode').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            const userCode = (document.getElementById('custom-passcode-input').value || '紅豆餅').trim();
+            playSound('scan');
+            document.getElementById('verify-status-tag').textContent = '已完成密語核對';
+            if (c.isScam) {
+                document.getElementById('verify-output-text').textContent = `🔐 密語測試（「${userCode}」）：對方無法說出正確通關密語「${userCode}」，反而催促匯款！`;
+            } else {
+                document.getElementById('verify-output-text').textContent = `🔐 密語測試（「${userCode}」）：對方正確回應「${userCode}」，身分核對一致。`;
+            }
+        });
+
+        document.getElementById('btn-auto-scan').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            let newlyFound = 0;
+            c.hotspots.forEach((hs, idx) => {
+                if (!scannedHotspotIds.has(hs.id)) {
+                    scannedHotspotIds.add(hs.id);
+                    caseScore += 50;
+                    newlyFound++;
+                    appendForensicNote(`🔍 ${hs.label}`, hs.desc, '+50分', 'text-safeGreen');
+                }
+            });
+            if (newlyFound > 0) {
+                playSound('scan');
+                saveProgress();
+                renderHotspots();
+                document.getElementById('scan-progress-text').textContent = `破綻掃描進度：${scannedHotspotIds.size} / ${c.hotspots.length}`;
+                showToast(`已完成破綻掃描（+${newlyFound * 50} 分）`, '⚡', '#10b981');
+            } else {
+                showToast('本關所有破綻熱區均已掃描完成', '✓', '#00f2fe');
+            }
+        });
+
         function submitVerdict(userThinksScam) {
             const c = CASES[currentCaseIdx];
             const isRight = userThinksScam === c.isScam;
@@ -1000,13 +1543,17 @@
             const bonus = isRight ? 120 : 20;
             caseScore += bonus;
             if (isRight) {
-                badgesCount += 1;
+                if (!solvedCaseIds.has(c.id)) {
+                    badgesCount += 1;
+                    solvedCaseIds.add(c.id);
+                }
                 totalSolvedCases += 1;
                 playSound('success');
             } else {
                 playSound('error');
             }
             saveProgress();
+            renderCaseTabs();
 
             box.className = `mt-4 p-4 rounded-2xl border text-xs sm:text-sm space-y-2 ${
                 isRight ? 'bg-safeGreen/15 border-safeGreen/50 text-emerald-100' : 'bg-alertRed/15 border-alertRed/50 text-rose-100'
@@ -1035,12 +1582,209 @@
         document.getElementById('btn-verdict-scam').addEventListener('click', () => submitVerdict(true));
         document.getElementById('btn-verdict-safe').addEventListener('click', () => submitVerdict(false));
 
+        // 徽章牆 Modal 控制
+        document.getElementById('badge-wall-btn').addEventListener('click', () => {
+            playSound('click');
+            const grid = document.getElementById('badge-wall-grid');
+            grid.innerHTML = CASES.map(c => {
+                const earned = solvedCaseIds.has(c.id);
+                return `
+                    <div class="p-3.5 rounded-2xl bg-slate-900/90 border ${earned ? 'border-alertAmber/60' : 'border-white/10'} space-y-1">
+                        <div class="flex items-center justify-between font-bold">
+                            <span class="text-white">${earned ? '🏅' : '🔒'} 關卡 ${c.id} 徽章</span>
+                            <span class="${earned ? 'text-alertAmber' : 'text-slate-500'}">${earned ? '已解鎖' : '未解鎖'}</span>
+                        </div>
+                        <div class="text-slate-300 text-[11px]">${c.title}</div>
+                    </div>
+                `;
+            }).join('');
+            const modal = document.getElementById('badge-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+
+        document.getElementById('close-badge-modal-btn').addEventListener('click', () => {
+            playSound('click');
+            const modal = document.getElementById('badge-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        // 豪華大廳 (Grand Lobby) 互動邏輯
+        let currentLobbyFilter = 'all';
+        let currentLobbySearch = '';
+
+        function renderLobbyModal() {
+            const rankEl = document.getElementById('lobby-rank');
+            const scoreEl = document.getElementById('lobby-score');
+            const progEl = document.getElementById('lobby-progress');
+            const badgesEl = document.getElementById('lobby-badges');
+            const pctEl = document.getElementById('lobby-percent');
+            const barEl = document.getElementById('lobby-progress-bar');
+
+            const pct = Math.round((solvedCaseIds.size / CASES.length) * 100);
+            if (rankEl) rankEl.textContent = document.getElementById('hud-rank').textContent;
+            if (scoreEl) scoreEl.textContent = caseScore;
+            if (progEl) progEl.textContent = `${solvedCaseIds.size} / ${CASES.length}`;
+            if (badgesEl) badgesEl.textContent = badgesCount;
+            if (pctEl) pctEl.textContent = `${pct}%`;
+            if (barEl) barEl.style.width = `${pct}%`;
+
+            const grid = document.getElementById('lobby-cards-grid');
+            if (!grid) return;
+
+            const filtered = CASES.map((c, idx) => ({ c, idx })).filter(({ c }) => {
+                const cleared = solvedCaseIds.has(c.id);
+                if (currentLobbyFilter === 'scam' && !c.isScam) return false;
+                if (currentLobbyFilter === 'safe' && c.isScam) return false;
+                if (currentLobbyFilter === 'uncleared' && cleared) return false;
+                if (currentLobbyFilter === 'cleared' && !cleared) return false;
+                if (currentLobbySearch) {
+                    const q = currentLobbySearch.toLowerCase();
+                    const hay = `${c.title} ${c.tag} ${c.callerName} ${c.script}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div class="col-span-full text-center text-slate-400 text-sm py-8">此分類目前沒有符合的關卡。</div>';
+                return;
+            }
+
+            grid.innerHTML = filtered.map(({ c, idx }) => {
+                const cleared = solvedCaseIds.has(c.id);
+                const active = idx === currentCaseIdx;
+                return `
+                    <button type="button" data-goto-idx="${idx}" class="lobby-card-btn text-left p-3.5 rounded-2xl bg-slate-900/90 border ${active ? 'border-cyberCyan shadow-[0_0_16px_rgba(0,242,254,0.28)]' : (cleared ? 'border-safeGreen/45' : 'border-white/10 hover:border-cyberCyan/60')} transition-all space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-mono font-bold px-2 py-0.5 rounded bg-white/10 text-slate-200">${c.tag}</span>
+                            <span class="${cleared ? 'text-safeGreen font-bold' : (c.isScam ? 'text-alertRed' : 'text-cyberCyan')}">
+                                ${cleared ? '✓ 已通關' : (c.isScam ? '🚨 詐騙' : '✅ 真實')}
+                            </span>
+                        </div>
+                        <div class="text-sm font-black text-white leading-snug">${c.title}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${c.callerName} · ${c.phoneNumber}</div>
+                    </button>
+                `;
+            }).join('');
+
+            grid.querySelectorAll('.lobby-card-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetIdx = Number(btn.getAttribute('data-goto-idx'));
+                    playSound('click');
+                    selectCase(targetIdx);
+                    const modal = document.getElementById('lobby-modal');
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                });
+            });
+        }
+
+        document.getElementById('open-lobby-btn').addEventListener('click', () => {
+            playSound('click');
+            renderLobbyModal();
+            const modal = document.getElementById('lobby-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+
+        document.getElementById('close-lobby-modal-btn').addEventListener('click', () => {
+            playSound('click');
+            const modal = document.getElementById('lobby-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        document.getElementById('lobby-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'lobby-modal') {
+                e.currentTarget.classList.add('hidden');
+                e.currentTarget.classList.remove('flex');
+            }
+        });
+
+        document.querySelectorAll('.lobby-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                playSound('click');
+                currentLobbyFilter = btn.getAttribute('data-filter') || 'all';
+                document.querySelectorAll('.lobby-filter-btn').forEach(b => {
+                    const act = b.getAttribute('data-filter') === currentLobbyFilter;
+                    b.className = act
+                        ? 'lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-cyberCyan text-stageDark font-black transition-all'
+                        : 'lobby-filter-btn px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-white/15 text-slate-300 hover:border-cyberCyan font-bold transition-all';
+                });
+                renderLobbyModal();
+            });
+        });
+
+        document.getElementById('lobby-continue-btn').addEventListener('click', () => {
+            playSound('click');
+            const nextIdx = CASES.findIndex(c => !solvedCaseIds.has(c.id));
+            selectCase(nextIdx >= 0 ? nextIdx : 0);
+            const modal = document.getElementById('lobby-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        document.getElementById('lobby-random-btn').addEventListener('click', () => {
+            playSound('scan');
+            const randIdx = Math.floor(Math.random() * CASES.length);
+            selectCase(randIdx);
+            const modal = document.getElementById('lobby-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            showToast(`已隨機抽中：${CASES[randIdx].title}`, '🎲', '#ffb800');
+        });
+
+        const lobbySearchInput = document.getElementById('lobby-search-input');
+        if (lobbySearchInput) {
+            lobbySearchInput.addEventListener('input', (e) => {
+                currentLobbySearch = (e.target.value || '').trim();
+                renderLobbyModal();
+            });
+        }
+
+        // 防詐話術拆解辭典 Modal 邏輯
+        const SCAM_DICTIONARY = [
+            { phrase: '「監管帳戶／偵查不公開」', category: '假檢警詐騙', fix: '司法機關絕不會要求提領現金監管或傳真/LINE 拘票，遇到請直接掛斷並撥打 165。' },
+            { phrase: '「解除分期付款／操作 ATM」', category: '假客服陷阱', fix: 'ATM 僅能轉帳與提款，無法取消分期付款；看到 +886 境外來電請立即掛斷。' },
+            { phrase: '「保證獲利／穩賺不賠／內線飆股」', category: '假投資詐騙', fix: '凡宣稱零風險高報酬或要求加入投資群組下載不明 App 皆為高危詐騙。' },
+            { phrase: '「車禍急用錢／訊號差先掛斷」', category: 'AI 深偽／假親友', fix: '立即回撥親友原本號碼並詢問「家庭通關密語」，切勿僅憑短視訊或文字急匯款。' },
+            { phrase: '「OTP 驗證碼／點擊不明短網址」', category: '帳號釣魚', fix: '一次性驗證碼與密碼絕不透露，官方網址請自行搜尋或透過官方 App 確認。' }
+        ];
+
+        document.getElementById('open-dictionary-btn').addEventListener('click', () => {
+            playSound('click');
+            const listEl = document.getElementById('dictionary-list');
+            listEl.innerHTML = SCAM_DICTIONARY.map(item => `
+                <div class="p-4 rounded-2xl bg-slate-900/90 border border-white/10 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-alertAmber">${item.phrase}</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-cyberCyan/15 text-cyberCyan font-bold">${item.category}</span>
+                    </div>
+                    <p class="text-slate-300 text-xs leading-relaxed">${item.fix}</p>
+                </div>
+            `).join('');
+            const modal = document.getElementById('dictionary-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+
+        document.getElementById('close-dictionary-modal-btn').addEventListener('click', () => {
+            playSound('click');
+            const modal = document.getElementById('dictionary-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
         document.getElementById('reset-save-btn').addEventListener('click', () => {
             playSound('click');
             caseScore = 0;
             badgesCount = 0;
             totalSolvedCases = 0;
+            solvedCaseIds.clear();
             saveProgress();
+            renderCaseTabs();
             showToast('偵探積分與徽章進度已重設', '🔄', '#00f2fe');
         });
 
@@ -1062,7 +1806,8 @@
             phoneCtx.fillStyle = c.isScam ? '#ff3b5c' : '#10b981';
             phoneCtx.font = 'bold 20px sans-serif';
             phoneCtx.textAlign = 'center';
-            phoneCtx.fillText(c.isScam ? 'CALL ALERT' : 'LIVE CALL', 128, 56);
+            const stateLabel = currentCallState === 'hangup' ? 'CALL ENDED' : (currentCallState === 'ring' ? 'INCOMING CALL' : (c.isScam ? 'CALL ALERT' : 'LIVE CALL'));
+            phoneCtx.fillText(stateLabel, 128, 56);
 
             const r = 42 + Math.sin(t * 5) * 8;
             phoneCtx.beginPath();
@@ -1080,8 +1825,18 @@
             phoneCtx.fillText(c.tag, 128, 290);
 
             const barW = 80 + Math.sin(t * 8) * 45;
-            phoneCtx.fillStyle = c.isScam ? '#ff3b5c' : '#00f2fe';
+            phoneCtx.fillStyle = currentCallState === 'hangup' ? '#64748b' : (c.isScam ? '#ff3b5c' : '#00f2fe');
             phoneCtx.fillRect(128 - barW / 2, 345, barW, 12);
+
+            // 視訊干擾線條效果（依滑桿強度調整）
+            if (interferenceLevel > 0.02) {
+                const lineCount = Math.floor(interferenceLevel * 14);
+                phoneCtx.fillStyle = `rgba(0, 242, 254, ${0.12 + interferenceLevel * 0.35})`;
+                for (let i = 0; i < lineCount; i++) {
+                    const yPos = ((t * 160 + i * 37) % 410) + 15;
+                    phoneCtx.fillRect(16, yPos, 224, 2 + interferenceLevel * 3);
+                }
+            }
 
             phoneTex.needsUpdate = true;
         }
@@ -1091,11 +1846,12 @@
             simTime += 0.016;
 
             const currentCase = CASES[currentCaseIdx];
-            const targetHex = currentCase.isScam ? 0xff3b5c : 0x00f2fe;
+            const targetHex = currentCallState === 'hangup' ? 0x64748b : (currentCase.isScam ? 0xff3b5c : 0x00f2fe);
             liveStageHex.setHex(targetHex);
 
-            // 角色微動、眨眼與嘴巴開合說話
-            actorRoot.position.y = -0.92 + Math.sin(simTime * 2.1) * 0.025;
+            // 角色微動、眨眼、嘴巴開合與來電震動
+            const ringJitter = currentCallState === 'ring' ? Math.sin(simTime * 42) * 0.03 : 0;
+            actorRoot.position.y = -0.92 + Math.sin(simTime * 2.1) * 0.025 + ringJitter;
             headGroup.rotation.y = Math.sin(simTime * 1.4) * 0.14;
             headGroup.rotation.z = Math.cos(simTime * 1.1) * 0.04;
 
@@ -1104,36 +1860,26 @@
             leftEyelid.scale.y = isBlinking ? 5.2 : 1.0;
             rightEyelid.scale.y = isBlinking ? 5.2 : 1.0;
 
-            const talkOpen = 0.45 + Math.abs(Math.sin(simTime * 7.5)) * 1.35;
+            const talkOpen = currentCallState === 'active' ? (0.45 + Math.abs(Math.sin(simTime * 7.5)) * 1.35) : 0.25;
             mouthMesh.scale.y = talkOpen;
 
-            // 手臂與拿電話姿態平滑過渡
-            const pose = poseTargets[currentPoseMode] || poseTargets.ear;
-            rightShoulder.rotation.x += (pose.rShoulder.x - rightShoulder.rotation.x) * 0.1;
-            rightShoulder.rotation.y += (pose.rShoulder.y - rightShoulder.rotation.y) * 0.1;
-            rightShoulder.rotation.z += (pose.rShoulder.z - rightShoulder.rotation.z) * 0.1;
-
-            rightElbow.rotation.x += (pose.rElbow.x - rightElbow.rotation.x) * 0.1;
-            rightElbow.rotation.y += (pose.rElbow.y - rightElbow.rotation.y) * 0.1;
-            rightElbow.rotation.z += (pose.rElbow.z - rightElbow.rotation.z) * 0.1;
-
-            leftShoulder.rotation.x += (pose.lShoulder.x - leftShoulder.rotation.x) * 0.1;
-            leftShoulder.rotation.y += (pose.lShoulder.y - leftShoulder.rotation.y) * 0.1;
-            leftShoulder.rotation.z += (pose.lShoulder.z - leftShoulder.rotation.z) * 0.1;
-
-            leftElbow.rotation.x += (pose.lElbow.x - leftElbow.rotation.x) * 0.1;
-            leftElbow.rotation.y += (pose.lElbow.y - leftElbow.rotation.y) * 0.1;
-            leftElbow.rotation.z += (pose.lElbow.z - leftElbow.rotation.z) * 0.1;
-
-            // 來電訊號波紋與全息掃描光束
-            const waveScale = 1 + ((simTime * 1.4) % 1) * 1.5;
-            callWaveRing.scale.set(waveScale, waveScale, 1);
+            // 手臂與拿電話姿態平滑過渡（掛斷時手臂微垂）
+            const pose = currentCallState === 'hangup'
+                ? {
+                    rShoulder: new THREE.Vector3(-0.25, 0.0, -0.12),
+                    rElbow: new THREE.Vector3(-0.35, 0.0, 0.0),
+                    lShoulder: new THREE.Vector3(-0.25, 0.0, 0.12),
+                    lElbow: new THREE.Vector3(-0.35, 0.0, 0.0)
+                }
+                : (poseTargets[currentPoseMode] || poseTargets.ear);
             callWaveMat.opacity = (1 - ((simTime * 1.4) % 1)) * 0.6;
             callWaveMat.color.copy(liveStageHex);
 
             scanBeam.position.y = 0.8 + Math.sin(simTime * 2.2) * 1.15;
             scanBeamMat.color.copy(liveStageHex);
             holoRingMat.color.copy(liveStageHex);
+            deluxeGoldRing.rotation.z += 0.008;
+            deluxeGoldRingMat.opacity = 0.28 + (Math.sin(simTime * 3.0) * 0.12 + 0.12);
 
             drawPhoneScreenTexture(simTime);
 
